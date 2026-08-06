@@ -37,10 +37,10 @@ HOME     = Path.home()
 # the hash is the absolute home path with os.sep replaced by '-'.
 # e.g. /Users/arya → -Users-arya. Auto-derived so this works on any machine.
 _home_key = str(HOME).replace(os.sep, '-')
-SRC_DIR  = HOME / ".claude" / "projects" / _home_key
+SRC_DIR  = HOME / ".claude" / "projects" / "-Users-dad-src"
 MEM_SRC  = SRC_DIR / "memory"
-VAULT    = HOME / "ClaudeVault"
-CONV_DIR = VAULT / "Conversations"
+VAULT    = HOME / "Documents" / "obsidian" / "project-notes"
+CONV_DIR = VAULT / "claude-chats"
 MANIFEST = VAULT / ".sync" / "manifest.json"
 FORMAT   = 3   # bump to force re-conversion of every transcript
 

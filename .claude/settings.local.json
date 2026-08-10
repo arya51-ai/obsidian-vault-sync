@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3:*)",
+      "Read(//Users/dad/Documents/obsidian/project-notes/Memory/**)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

@@ -36,9 +36,10 @@ HOME     = Path.home()
 # Claude Code stores sessions under ~/.claude/projects/{path-hash}/ where
 # the hash is the absolute home path with os.sep replaced by '-'.
 # e.g. /Users/arya → -Users-arya. Auto-derived so this works on any machine.
-_home_key = str(HOME).replace(os.sep, '-')
-SRC_DIR  = HOME / ".claude" / "projects" / "-Users-dad-src"
-MEM_SRC  = SRC_DIR / "memory"
+CLAUDE_PROJECT_PATHS = [
+    "~/.claude/projects/",
+    "~/src/workspaces/tkinyter-dev-stj/.claude/config/projects/"
+]
 VAULT    = HOME / "Documents" / "obsidian" / "project-notes"
 CONV_DIR = VAULT / "claude-chats"
 MANIFEST = VAULT / ".sync" / "manifest.json"
@@ -163,10 +164,10 @@ def parse_ts(ts):
     except Exception:
         return None
 
-def write_note(turns, title, date, ym, sid, proj, source="claude"):
+def write_note(turns, title, date, ym, sid, proj, conv_dir, source="claude"):
     """Write a conversation to a markdown note and return the output path."""
     hub = proj["hub"]
-    outdir = CONV_DIR / ym
+    outdir = conv_dir / ym
     outdir.mkdir(parents=True, exist_ok=True)
     out = outdir / f"{date} - {sanitize(title)}.md"
     if out.exists():
@@ -201,7 +202,7 @@ def write_note(turns, title, date, ym, sid, proj, source="claude"):
 
 # ---------- claude core -----------------------------------------------------
 
-def convert(path, manifest):
+def convert(path, manifest, conv_dir):
     """Convert a single Claude .jsonl transcript to a markdown note."""
     sid   = Path(path).stem
     mtime = os.path.getmtime(path)
@@ -256,7 +257,7 @@ def convert(path, manifest):
     proj = classify(title, first_human + " " + (Path(cwd).name if cwd else ""))
     hub  = proj["hub"]
 
-    out = write_note(turns, title, date, ym, sid, proj, source="claude")
+    out = write_note(turns, title, date, ym, sid, proj, conv_dir, source="claude")
 
     old = (rec or {}).get('out')
     if old and old != str(out) and Path(old).exists():
@@ -346,7 +347,7 @@ def _parse_copilot_file(path):
     return None, None, [], None
 
 
-def convert_copilot(path, manifest):
+def convert_copilot(path, manifest, conv_dir):
     """Convert a single exported Copilot Chat JSON file to a markdown note."""
     sid   = f"copilot_{Path(path).stem}"
     mtime = os.path.getmtime(path)
@@ -375,7 +376,7 @@ def convert_copilot(path, manifest):
 
     first_human = next((md for kind, md in turns if kind == 'user'), "")
     proj = classify(title, first_human[:500])
-    out  = write_note(turns, title, date, ym, sid, proj, source="copilot")
+    out  = write_note(turns, title, date, ym, sid, proj, conv_dir, source="copilot")
 
     old = (rec or {}).get('out')
     if old and old != str(out) and Path(old).exists():
@@ -387,12 +388,20 @@ def convert_copilot(path, manifest):
 
 # ---------- vault setup -----------------------------------------------------
 
-def ensure_memory_link():
-    """Symlink memory into vault."""
-    link = VAULT / "Memory"
+def ensure_memory_link(mem_src, project_name):
+    """Symlink memory into vault for a specific project."""
+    mem_parent = VAULT / "Memory"
+    # If Memory is a symlink from old version, remove it
+    if mem_parent.is_symlink():
+        try: mem_parent.unlink()
+        except Exception: pass
+    # Create Memory directory if it doesn't exist
+    if not mem_parent.exists():
+        mem_parent.mkdir(parents=True, exist_ok=True)
+    link = mem_parent / project_name
     if link.is_symlink() or link.exists(): return
-    try: link.symlink_to(MEM_SRC, target_is_directory=True)
-    except Exception as e: print(f"  ! memory symlink: {e}", file=sys.stderr)
+    try: link.symlink_to(mem_src, target_is_directory=True)
+    except Exception as e: print(f"  ! memory symlink for {project_name}: {e}", file=sys.stderr)
 
 def ensure_home():
     """Create Home.md if missing."""
@@ -438,7 +447,7 @@ def build_index(manifest):
 
 def main():
     CONV_DIR.mkdir(parents=True, exist_ok=True)
-    ensure_memory_link(); ensure_home()
+    ensure_home()
     manifest = load_manifest()
     if manifest.get('_format') != FORMAT:
         for m in CONV_DIR.rglob('*.md'):
@@ -447,16 +456,46 @@ def main():
                 except Exception: pass
         manifest = {'_format': FORMAT}
 
-    # Claude sessions
-    files = sorted(glob.glob(str(SRC_DIR / "*.jsonl")))
-    new = 0
-    for i, p in enumerate(files):
-        try:
-            if convert(p, manifest): new += 1
-        except Exception as e:
-            print(f"  ! {Path(p).name}: {e}", file=sys.stderr)
-        if (i + 1) % 150 == 0:
-            print(f"  ...{i + 1}/{len(files)}")
+    total_files = 0
+    total_new = 0
+
+    # Iterate over all Claude project paths
+    for base_path_str in CLAUDE_PROJECT_PATHS:
+        base_path = Path(base_path_str).expanduser()
+        if not base_path.exists():
+            print(f"  ! Path does not exist: {base_path}", file=sys.stderr)
+            continue
+
+        # Find all project directories in this base path
+        project_dirs = [d for d in base_path.iterdir() if d.is_dir()]
+
+        for project_dir in project_dirs:
+            project_name = project_dir.name
+            mem_src = project_dir / "memory"
+            conv_dir = CONV_DIR / project_name
+
+            # Ensure memory link for this project
+            if mem_src.exists():
+                ensure_memory_link(mem_src, project_name)
+
+            # Claude sessions for this project
+            files = sorted(glob.glob(str(project_dir / "*.jsonl")))
+            if not files:
+                continue
+
+            print(f"\nProcessing project: {project_name} ({len(files)} sessions)")
+            new = 0
+            for i, p in enumerate(files):
+                try:
+                    if convert(p, manifest, conv_dir): new += 1
+                except Exception as e:
+                    print(f"  ! {Path(p).name}: {e}", file=sys.stderr)
+                if (i + 1) % 150 == 0:
+                    print(f"  ...{i + 1}/{len(files)}")
+
+            total_files += len(files)
+            total_new += new
+            print(f"  {new} new/updated")
 
     # Copilot sessions (opt-in)
     cop_new = 0
@@ -465,11 +504,13 @@ def main():
         if not cop_files:
             print(f"  ! COPILOT_DIR set but no .json files found in {COPILOT_DIR}",
                   file=sys.stderr)
-        for p in cop_files:
-            try:
-                if convert_copilot(p, manifest): cop_new += 1
-            except Exception as e:
-                print(f"  ! copilot {Path(p).name}: {e}", file=sys.stderr)
+        else:
+            # Use default CONV_DIR for Copilot sessions
+            for p in cop_files:
+                try:
+                    if convert_copilot(p, manifest, CONV_DIR): cop_new += 1
+                except Exception as e:
+                    print(f"  ! copilot {Path(p).name}: {e}", file=sys.stderr)
 
     save_manifest(manifest)
     build_index(manifest)
@@ -477,7 +518,7 @@ def main():
     total = len([m for m in CONV_DIR.rglob('*.md') if not m.name.startswith('_')])
     print(f"\nVault: {VAULT}")
     mode  = f" [selective: {VAULT_TAG}]" if SELECTIVE_MODE else ""
-    print(f"Claude: {len(files)} scanned | {new} new/updated{mode}")
+    print(f"Claude: {total_files} scanned | {total_new} new/updated{mode}")
     if COPILOT_DIR:
         print(f"Copilot: {cop_new} new/updated")
     print(f"Total notes: {total}")

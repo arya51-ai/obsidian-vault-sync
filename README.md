@@ -1,3 +1,6 @@
+---
+lastSync: Mon Aug 10 2026 12:50:31 GMT+0100 (British Summer Time)
+---
 # obsidian-vault-sync
 
 Automatically convert every Claude (and Copilot) conversation into a searchable, linked knowledge base in your Obsidian vault.
@@ -12,12 +15,14 @@ Two things make this different from the other sync tools out there:
 ## What it does
 
 - Converts each Claude Code session to a markdown note, organized by project and date
-- Symlinks your Claude memory folder into the vault so it becomes part of your graph
+- **Multi-source support** — sync from multiple Claude project directories simultaneously (v2.0+)
+- Symlinks your Claude memory folders into the vault so they become part of your graph
 - Classifies conversations by project automatically (no API calls)
 - Only processes new or changed transcripts on each run (manifest-based tracking)
 - Notes update when a conversation continues — it's not a static one-time export
 - Optional: sync exported GitHub Copilot Chat sessions into the same vault
 - Optional: selective sync — only save conversations you tag with `#vault`
+- Version tracking with `--version` flag
 
 ---
 
@@ -26,6 +31,7 @@ Two things make this different from the other sync tools out there:
 | Feature | obsidian-vault-sync | Most others |
 |---|---|---|
 | Memory symlink (Claude's memory = vault notes) | ✅ | ❌ |
+| Multi-source support (sync multiple projects) | ✅ | ❌ |
 | Zero API calls for classification | ✅ | ❌ (call a model) |
 | Notes update as conversations continue | ✅ | Static snapshot |
 | Copilot Chat support | ✅ | ❌ |
@@ -60,10 +66,15 @@ cd obsidian-vault-sync
 Edit the paths at the top of `sync.py`:
 
 ```python
-SRC_DIR = Path.home() / ".claude" / "projects" / "-Users-yourname"
-MEM_SRC = SRC_DIR / "memory"
-VAULT   = Path.home() / "MyVault"
+# Multi-source support - sync from multiple Claude project locations
+CLAUDE_PROJECT_PATHS = [
+    "~/.claude/projects/",                    # default Claude Code projects
+    "~/src/my-project/.claude/config/projects/"  # project-specific Claude config
+]
+VAULT = Path.home() / "MyVault"
 ```
+
+The script will automatically discover and sync all projects in each base path. Each project's conversations will be organized into separate subdirectories under `Conversations/`, and memory folders will be symlinked separately under `Memory/`.
 
 ### 3. Set up your projects
 
@@ -90,12 +101,24 @@ python3 sync.py
 ```
 
 ```
+Processing project: -Users-dad-src (87 sessions)
+  5 new/updated
+
+Processing project: -my-project (40 sessions)
+  7 new/updated
+
 Vault: /Users/you/MyVault
 Claude: 127 scanned | 12 new/updated
 Total notes: 89
 ```
 
-Open your vault in Obsidian — `Home.md` is the entry point, `Conversations/_Index.md` is the full searchable index, `Memory/` is your live Claude memory.
+Check the version:
+```bash
+python3 sync.py --version
+# sync.py 2.0.0
+```
+
+Open your vault in Obsidian — `Home.md` is the entry point, `Conversations/_Index.md` is the full searchable index, `Memory/` contains live Claude memory for each project.
 
 ---
 
@@ -195,22 +218,30 @@ Copilot notes land in the same vault, classified by the same project taxonomy, t
 ```
 MyVault/
 ├── Home.md                           # entry point
-├── Memory/  ──symlink──▶  ~/.claude/projects/-Users-you/memory/
-│   ├── MEMORY.md                     # live memory index
-│   ├── project_myapp.md              # project memory note (hub)
-│   └── ...
+├── Memory/                           # per-project memory symlinks
+│   ├── -Users-you-src/  ──symlink──▶  ~/.claude/projects/-Users-you-src/memory/
+│   │   ├── MEMORY.md                 # live memory index for this project
+│   │   ├── project_myapp.md          # project memory note (hub)
+│   │   └── ...
+│   └── -my-project/  ──symlink──▶  ~/src/my-project/.claude/config/projects/-my-project/memory/
+│       ├── MEMORY.md
+│       └── ...
 ├── Conversations/
 │   ├── _Index.md                     # searchable index, grouped by project
-│   ├── 2025-06/
-│   │   ├── 2025-06-15 - Auth flow redesign.md   → [[project_myapp]]
-│   │   └── 2025-06-22 - Database migration.md   → [[project_myapp]]
-│   └── 2025-07/
-│       └── 2025-07-01 - Sprint planning.md      → [[project_work]]
+│   ├── -Users-you-src/               # conversations for first project
+│   │   ├── 2025-06/
+│   │   │   ├── 2025-06-15 - Auth flow redesign.md   → [[project_myapp]]
+│   │   │   └── 2025-06-22 - Database migration.md   → [[project_myapp]]
+│   │   └── 2025-07/
+│   │       └── 2025-07-01 - Sprint planning.md      → [[project_work]]
+│   └── -my-project/                  # conversations for second project
+│       └── 2025-06/
+│           └── 2025-06-20 - Feature implementation.md
 └── .sync/
     └── manifest.json                 # tracks mtime per session
 ```
 
-Obsidian Graph view shows project memory notes as hubs with conversations radiating as spokes.
+Each Claude project directory gets its own subfolder under `Conversations/` and its own memory symlink under `Memory/`. Obsidian Graph view shows project memory notes as hubs with conversations radiating as spokes.
 
 ---
 
@@ -272,7 +303,17 @@ No — it reads Claude Code's local `.jsonl` transcript files. Web sessions aren
 Yes. The manifest tracks modification timestamps. When a transcript changes, the note is updated on the next sync run.
 
 **Can I use multiple Claude accounts / project directories?**
-Not in a single vault today. Run the script once per account by changing `SRC_DIR` for each run.
+Yes! Starting with v2.0.0, you can sync from multiple Claude project locations simultaneously. Just add all paths to `CLAUDE_PROJECT_PATHS`:
+
+```python
+CLAUDE_PROJECT_PATHS = [
+    "~/.claude/projects/",                           # personal projects
+    "~/work/.claude/config/projects/",               # work projects
+    "~/src/my-app/.claude/config/projects/"          # app-specific config
+]
+```
+
+Each project directory will get its own subfolder under `Conversations/` and `Memory/`.
 
 **Can I rename a project after syncing?**
 Yes — update the `label` in `PROJECTS`. Old notes keep their old tag; new ones use the new label. To retag everything, bump `FORMAT` to trigger a full rebuild.

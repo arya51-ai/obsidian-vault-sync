@@ -45,7 +45,7 @@ CLAUDE_PROJECT_PATHS = [
 VAULT    = HOME / "Documents" / "obsidian" / "project-notes"
 CONV_DIR = VAULT / "claude-chats"
 MANIFEST = VAULT / ".sync" / "manifest.json"
-FORMAT   = 3   # bump to force re-conversion of every transcript
+FORMAT   = 4   # bump to force re-conversion of every transcript
 
 # ---- selective sync -------------------------------------------------------
 # When True, only conversations containing VAULT_TAG anywhere in the text

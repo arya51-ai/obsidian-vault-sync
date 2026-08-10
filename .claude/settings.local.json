@@ -2,7 +2,13 @@
   "permissions": {
     "allow": [
       "Bash(python3:*)",
-      "Read(//Users/dad/Documents/obsidian/project-notes/Memory/**)"
+      "Read(//Users/dad/Documents/obsidian/project-notes/Memory/**)",
+      "Read(//Users/dad/src/workspaces/tkinyter-dev-stj/.claude/config/projects/**)",
+      "Read(//Users/dad/.claude/projects/-Users-dad-src-workspaces-tkinyter-dev-stj/**)",
+      "Read(//Users/dad/Documents/obsidian/project-notes/claude-chats/2026-08/**)",
+      "Read(//Users/dad/Documents/obsidian/project-notes/.sync/**)",
+      "Read(//Users/dad/Documents/obsidian/project-notes/claude-chats/**)",
+      "Bash(tree:*)"
     ],
     "deny": [],
     "ask": []

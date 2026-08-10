@@ -1,3 +1,6 @@
+---
+lastSync: Mon Aug 10 2026 13:55:24 GMT+0100 (British Summer Time)
+---
 Can you modify sync.py so that it can sync more than one project chat folder.
 
 Currently I have the following chat folders that I'd like to sync with Obsidian.
@@ -21,3 +24,7 @@ The modified sync.py will iterate over CLAUDE_PROJECT_PATHS and sync every proje
         CONV_DIR/Users-dad-src/
         CONV_DIR/workspaces-tkinyter-dev-stj/
 
+
+claude-chats/-Users-dad-src-workspaces-tkinyter-dev-stj/2026-08/2026-08-09 - This is a vscode container developement that claude-chats/-Users-dad-src-workspaces-tkinyter-dev-stj/2026-08/2026-08-09 - This is a vscode container developement that I've moved....md>)
+
+/Users/dad/Documents/obsidian/project-notes/claude-chats/-Users-dad-src-workspaces-tkinyter-dev-stj/2026-08/2026-08-09\ -\ This\ is\ a\ vscode\ container\ developement\ that\ I\'ve\ moved....md

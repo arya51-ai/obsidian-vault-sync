@@ -9,7 +9,7 @@ by project and linked to memory hubs. Memory index symlinks as a live link.
 Optionally syncs exported GitHub Copilot Chat sessions (see COPILOT_DIR).
 
 Usage:
-    python3 sync.py
+    python3 sync.py [--version]
 
 Configuration:
     Edit HOME, SRC_DIR, MEM_SRC, VAULT paths below to match your setup.
@@ -27,7 +27,9 @@ Output structure:
     └── .sync/
         └── manifest.json (incremental tracking)
 """
-import json, os, re, sys, glob
+__version__ = "2.0.0"
+
+import argparse, json, os, re, sys, glob
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -524,4 +526,14 @@ def main():
     print(f"Total notes: {total}")
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="Obsidian Vault Sync - Convert Claude (and Copilot) sessions to Obsidian notes",
+        formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        '--version', '-v',
+        action='version',
+        version=f'%(prog)s {__version__}'
+    )
+    args = parser.parse_args()
     main()

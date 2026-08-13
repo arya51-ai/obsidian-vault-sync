@@ -2,7 +2,7 @@
 """
 Obsidian Vault Sync - Convert Claude (and Copilot) sessions to Obsidian notes
 
-Reads Claude Code transcripts (.jsonl) from ~/.claude/projects/{USER}/
+Reads Claude Code transcripts (.jsonl) from multiple Claude project directories
 and converts them to markdown notes in your Obsidian vault, classified
 by project and linked to memory hubs. Memory index symlinks as a live link.
 
@@ -12,60 +12,51 @@ Usage:
     python3 sync.py [--version]
 
 Configuration:
-    Edit HOME, SRC_DIR, MEM_SRC, VAULT paths below to match your setup.
-    Edit PROJECTS list to customize project classification.
+    Configuration is managed through two files:
+    1. ~/.obsidian_vault_sync.conf - Global settings (auto-created on first run)
+    2. {vault}/claude-chats/CLAUDE_PROJECTS.md - Project paths with checkbox syntax
+
+    On first run, both files will be created with sensible defaults.
+    Edit them to customize your setup.
 
 Output structure:
     Vault/
     ├── Home.md
-    ├── Memory/ (symlink to ~/.claude/.../memory)
+    ├── Memory/ (symlinks to ~/.claude/.../memory per project)
     ├── Conversations/
     │   ├── _Index.md (searchable index)
-    │   ├── YYYY-MM/
-    │   │   └── YYYY-MM-DD - Title.md
+    │   ├── {project-name}/
+    │   │   ├── YYYY-MM/
+    │   │   │   └── YYYY-MM-DD - Title.md
+    │   │   └── ...
     │   └── ...
     └── .sync/
         └── manifest.json (incremental tracking)
 """
-__version__ = "2.0.0"
+__version__ = "3.0.0"
 
 import argparse, json, os, re, sys, glob
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-HOME     = Path.home()
-# Claude Code stores sessions under ~/.claude/projects/{path-hash}/ where
-# the hash is the absolute home path with os.sep replaced by '-'.
-# e.g. /Users/arya → -Users-arya. Auto-derived so this works on any machine.
-CLAUDE_PROJECT_PATHS = [
-    "~/.claude/projects/",
-    "~/src/workspaces/tkinyter-dev-stj/.claude/config/projects/"
-]
-VAULT    = HOME / "Documents" / "obsidian" / "project-notes"
-CONV_DIR = VAULT / "claude-chats"
-MANIFEST = VAULT / ".sync" / "manifest.json"
-FORMAT   = 4   # bump to force re-conversion of every transcript
+try:
+    from config import load_full_config, ConfigError
+except ImportError:
+    print("Error: config.py not found. Please ensure config.py is in the same directory as sync.py", file=sys.stderr)
+    sys.exit(1)
 
-# ---- selective sync -------------------------------------------------------
-# When True, only conversations containing VAULT_TAG anywhere in the text
-# are synced. Add the tag in any message to mark a session as worth keeping.
-SELECTIVE_MODE = False
-VAULT_TAG      = "#vault"
-
-# ---- copilot support (optional) -------------------------------------------
-# Point to a directory of exported Copilot Chat JSON files to also sync them.
-# Export from VS Code: Copilot Chat panel → "..." → "Export Chat..." → save as .json
-# Set to None to disable.
+# Global configuration (loaded from config files)
+CONFIG = None
+CLAUDE_PROJECT_PATHS = None
+VAULT = None
+CONV_DIR = None
+MANIFEST = None
+FORMAT = None
+SELECTIVE_MODE = None
+VAULT_TAG = None
 COPILOT_DIR = None
-
-# ---- project taxonomy: label, Memory hub note, tag, keywords -------------
-# Order = tie-break priority (earlier wins an exact score tie).
-# Customize this to match your projects.
-PROJECTS = [
-    {"label": "Example Project", "hub": "project_example", "tag": "example",
-     "kw": ["example", "test"]},
-]
+PROJECTS = None
 MISC = {"label": "Misc", "hub": None, "tag": "misc", "kw": []}
 
 def classify(title, body):
@@ -445,9 +436,42 @@ def build_index(manifest):
             L.append(f'- [[{stem}]]')
     (CONV_DIR / "_Index.md").write_text("\n".join(L), encoding='utf-8')
 
+# ---------- configuration loading ----------------------------------------------
+
+def load_configuration():
+    """Load configuration from config files and set global variables."""
+    global CONFIG, CLAUDE_PROJECT_PATHS, VAULT, CONV_DIR, MANIFEST, FORMAT
+    global SELECTIVE_MODE, VAULT_TAG, COPILOT_DIR, PROJECTS
+
+    try:
+        CONFIG = load_full_config()
+    except ConfigError as e:
+        print(f"\n✗ Configuration error:\n{e}\n", file=sys.stderr)
+        sys.exit(1)
+
+    # Set global variables from config
+    VAULT = CONFIG['vault_path_resolved']
+    CONV_DIR = VAULT / CONFIG.get('conversation_folder', 'claude-chats')
+    MANIFEST = VAULT / ".sync" / "manifest.json"
+    FORMAT = CONFIG.get('format_version', 4)
+    SELECTIVE_MODE = CONFIG.get('selective_mode', False)
+    VAULT_TAG = CONFIG.get('vault_tag', '#vault')
+    COPILOT_DIR = CONFIG.get('copilot_dir')
+    PROJECTS = CONFIG.get('projects', [])
+    CLAUDE_PROJECT_PATHS = CONFIG.get('claude_project_paths', [])
+
+    # Validate that we have project paths
+    if not CLAUDE_PROJECT_PATHS:
+        print("\n⚠️  Warning: No Claude project paths configured.", file=sys.stderr)
+        print(f"Please edit {VAULT / 'claude-chats' / 'CLAUDE_PROJECTS.md'}", file=sys.stderr)
+        print("and enable at least one project with [x] checkbox.\n", file=sys.stderr)
+
 # ---------- main ------------------------------------------------------------
 
 def main():
+    # Load configuration first
+    load_configuration()
+
     CONV_DIR.mkdir(parents=True, exist_ok=True)
     ensure_home()
     manifest = load_manifest()

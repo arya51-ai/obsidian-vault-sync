@@ -1,5 +1,5 @@
 ---
-lastSync: Mon Aug 10 2026 12:50:31 GMT+0100 (British Summer Time)
+lastSync: Thu Aug 13 2026 08:14:48 GMT+0100 (British Summer Time)
 ---
 # obsidian-vault-sync
 
@@ -48,7 +48,7 @@ Every run, the script checks a manifest file (`vault/.sync/manifest.json`) that 
 This means:
 - **Active conversations stay current** as long as you sync on a schedule (see [Auto-sync](#auto-sync))
 - First run processes everything. After that, only new or changed sessions are touched.
-- To force a full rebuild, bump `FORMAT` in `sync.py` by 1.
+- To force a full rebuild, bump `format_version` in `~/.obsidian_vault_sync.conf` by 1.
 
 ---
 
@@ -61,31 +61,87 @@ git clone https://github.com/arya51-ai/obsidian-vault-sync.git
 cd obsidian-vault-sync
 ```
 
-### 2. Configure
+### 2. First run (auto-configuration)
 
-Edit the paths at the top of `sync.py`:
-
-```python
-# Multi-source support - sync from multiple Claude project locations
-CLAUDE_PROJECT_PATHS = [
-    "~/.claude/projects/",                    # default Claude Code projects
-    "~/src/my-project/.claude/config/projects/"  # project-specific Claude config
-]
-VAULT = Path.home() / "MyVault"
+```bash
+python3 sync.py
 ```
 
-The script will automatically discover and sync all projects in each base path. Each project's conversations will be organized into separate subdirectories under `Conversations/`, and memory folders will be symlinked separately under `Memory/`.
+On first run, the script automatically creates two configuration files:
 
-### 3. Set up your projects
+**`~/.obsidian_vault_sync.conf`** - Global settings (auto-created)
+```json
+{
+  "vault_path": "/Users/you/Documents/obsidian/project-notes",
+  "conversation_folder": "claude-chats",
+  "format_version": 4,
+  "selective_mode": false,
+  "vault_tag": "#vault",
+  "copilot_dir": null,
+  "projects": [...]
+}
+```
 
-Edit the `PROJECTS` list:
+**`{vault}/claude-chats/CLAUDE_PROJECTS.md`** - Project paths with checkbox syntax
+```markdown
+## Active Projects
 
-```python
-PROJECTS = [
-    {"label": "My App", "hub": "project_myapp", "tag": "myapp",
-     "kw": ["my app", "backend", "auth"]},
-    {"label": "Work Notes", "hub": "project_work", "tag": "work",
-     "kw": ["standup", "sprint", "jira"]},
+- [x] ~/.claude/projects/
+- [x] ~/src/my-project/.claude/config/projects/
+
+## Additional Projects
+
+Add more paths below:
+- [ ] ~/other/project/.claude/config/
+```
+
+### 3. Configure your vault path
+
+After first run, check the warning message and edit `~/.obsidian_vault_sync.conf` to set your vault path:
+
+```bash
+# macOS/Linux
+nano ~/.obsidian_vault_sync.conf
+
+# Or open in your editor
+code ~/.obsidian_vault_sync.conf
+```
+
+Update the `vault_path` to point to your Obsidian vault.
+
+### 4. Enable your Claude projects
+
+Edit `CLAUDE_PROJECTS.md` (created in your vault under `claude-chats/`):
+
+```bash
+# You can edit this right in Obsidian, or from terminal
+nano ~/path/to/vault/claude-chats/CLAUDE_PROJECTS.md
+```
+
+Enable projects by checking the boxes:
+- `[x]` = enabled (will be synced)
+- `[ ]` = disabled (will be skipped)
+
+The script will automatically discover and sync all projects in each enabled base path. Each project's conversations will be organized into separate subdirectories under `Conversations/`, and memory folders will be symlinked separately under `Memory/`.
+
+### 5. Customize project classification (optional)
+
+Edit the `projects` array in `~/.obsidian_vault_sync.conf`:
+
+```json
+"projects": [
+  {
+    "label": "My App",
+    "hub": "project_myapp",
+    "tag": "myapp",
+    "kw": ["my app", "backend", "auth"]
+  },
+  {
+    "label": "Work Notes",
+    "hub": "project_work",
+    "tag": "work",
+    "kw": ["standup", "sprint", "jira"]
+  }
 ]
 ```
 
@@ -94,7 +150,7 @@ PROJECTS = [
 - `tag` — Obsidian tag for filtering
 - `kw` — keywords that identify this project (title match = 3×, body = 1×)
 
-### 4. Run
+### 6. Run sync
 
 ```bash
 python3 sync.py
@@ -115,7 +171,7 @@ Total notes: 89
 Check the version:
 ```bash
 python3 sync.py --version
-# sync.py 2.0.0
+# sync.py 3.0.0
 ```
 
 Open your vault in Obsidian — `Home.md` is the entry point, `Conversations/_Index.md` is the full searchable index, `Memory/` contains live Claude memory for each project.
@@ -184,15 +240,16 @@ Then in Claude, just ask: **"sync my vault"** — Claude calls the `sync_vault` 
 
 ## Selective sync
 
-By default, every conversation is synced. If you only want to keep conversations that are actually worth storing:
+By default, every conversation is synced. If you only want to keep conversations that are actually worth storing, edit `~/.obsidian_vault_sync.conf`:
 
-```python
-# sync.py
-SELECTIVE_MODE = True
-VAULT_TAG      = "#vault"   # customize if you want a different tag
+```json
+{
+  "selective_mode": true,
+  "vault_tag": "#vault"
+}
 ```
 
-When `SELECTIVE_MODE` is on, a session is only synced if `#vault` appears anywhere in it — in a user message, a Claude response, anywhere. Just drop `#vault` in any message during a session you want to save.
+When `selective_mode` is `true`, a session is only synced if the `vault_tag` (default: `#vault`) appears anywhere in it — in a user message, a Claude response, anywhere. Just drop `#vault` in any message during a session you want to save.
 
 Sessions without the tag are tracked in the manifest (so they aren't re-checked unless they change) but no note is written.
 
@@ -202,11 +259,12 @@ Sessions without the tag are tracked in the manifest (so they aren't re-checked 
 
 Export a session from VS Code: open the Copilot Chat panel → click `...` → **Export Chat...** → save as `.json`.
 
-Point `COPILOT_DIR` at the folder where you save exports:
+Set `copilot_dir` in `~/.obsidian_vault_sync.conf` to point at the folder where you save exports:
 
-```python
-# sync.py
-COPILOT_DIR = "/Users/you/copilot-exports"
+```json
+{
+  "copilot_dir": "/Users/you/copilot-exports"
+}
 ```
 
 Copilot notes land in the same vault, classified by the same project taxonomy, tagged `copilot/conversation` instead of `claude/conversation`.
@@ -249,26 +307,51 @@ Each Claude project directory gets its own subfolder under `Conversations/` and 
 
 ### Add a project
 
-```python
-PROJECTS = [
-    {"label": "New Project", "hub": "project_new", "tag": "new",
-     "kw": ["keyword1", "keyword2"]},
-    ...
+Edit `~/.obsidian_vault_sync.conf` and add to the `projects` array:
+
+```json
+"projects": [
+  {
+    "label": "New Project",
+    "hub": "project_new",
+    "tag": "new",
+    "kw": ["keyword1", "keyword2"]
+  }
 ]
 ```
 
 Run sync — new sessions matching those keywords are classified automatically.
 
+### Add or remove Claude project directories
+
+Edit `{vault}/claude-chats/CLAUDE_PROJECTS.md` and use checkboxes:
+
+```markdown
+- [x] ~/.claude/projects/                    # enabled
+- [x] ~/src/my-app/.claude/config/projects/  # enabled
+- [ ] ~/old-project/.claude/config/          # disabled
+```
+
+You can edit this file right in Obsidian!
+
 ### Force a full rebuild
 
-```python
-FORMAT = 4  # was 3 — bump by 1 to rebuild everything
+Edit `~/.obsidian_vault_sync.conf`:
+
+```json
+{
+  "format_version": 5
+}
 ```
+
+Bump `format_version` by 1 to force a complete rebuild of all notes.
 
 ### Tune keyword weights
 
+If you want to customize how projects are classified, edit `sync.py` in the `classify()` function:
+
 ```python
-# In classify():
+# In classify() (sync.py:72)
 score = sum((5 if k in tl else 0) + (2 if k in bl else 0) for k in proj["kw"])
 #            ^ title weight          ^ body weight
 ```
@@ -277,14 +360,20 @@ score = sum((5 if k in tl else 0) + (2 if k in bl else 0) for k in proj["kw"])
 
 ## Troubleshooting
 
+**"Configuration error: Vault path does not exist"**
+Edit `~/.obsidian_vault_sync.conf` and set `vault_path` to point to your actual Obsidian vault directory.
+
+**"No enabled projects found in CLAUDE_PROJECTS.md"**
+Edit `{vault}/claude-chats/CLAUDE_PROJECTS.md` and check `[x]` at least one project path.
+
 **"0 new/updated" after first run**
-The manifest is up to date. If you want to force a rebuild, bump `FORMAT` in `sync.py`.
+The manifest is up to date. If you want to force a rebuild, bump `format_version` in `~/.obsidian_vault_sync.conf`.
 
 **"memory symlink failed: File exists"**
 The symlink is already there from a previous run — not an error.
 
 **"No .json files found" (Copilot)**
-Make sure you exported sessions as `.json` from VS Code, not markdown. Check `COPILOT_DIR` points to the right folder.
+Make sure you exported sessions as `.json` from VS Code, not markdown. Check `copilot_dir` in `~/.obsidian_vault_sync.conf` points to the right folder.
 
 **Copilot export format not recognized**
 The reader handles two export formats. If yours looks different, open an issue with a redacted sample.
@@ -303,20 +392,18 @@ No — it reads Claude Code's local `.jsonl` transcript files. Web sessions aren
 Yes. The manifest tracks modification timestamps. When a transcript changes, the note is updated on the next sync run.
 
 **Can I use multiple Claude accounts / project directories?**
-Yes! Starting with v2.0.0, you can sync from multiple Claude project locations simultaneously. Just add all paths to `CLAUDE_PROJECT_PATHS`:
+Yes! Starting with v2.0.0 (improved in v3.0.0), you can sync from multiple Claude project locations simultaneously. Edit `{vault}/claude-chats/CLAUDE_PROJECTS.md`:
 
-```python
-CLAUDE_PROJECT_PATHS = [
-    "~/.claude/projects/",                           # personal projects
-    "~/work/.claude/config/projects/",               # work projects
-    "~/src/my-app/.claude/config/projects/"          # app-specific config
-]
+```markdown
+- [x] ~/.claude/projects/                    # personal projects
+- [x] ~/work/.claude/config/projects/        # work projects
+- [x] ~/src/my-app/.claude/config/projects/  # app-specific config
 ```
 
-Each project directory will get its own subfolder under `Conversations/` and `Memory/`.
+Each project directory will get its own subfolder under `Conversations/` and `Memory/`. You can easily enable/disable any project by toggling the checkbox!
 
 **Can I rename a project after syncing?**
-Yes — update the `label` in `PROJECTS`. Old notes keep their old tag; new ones use the new label. To retag everything, bump `FORMAT` to trigger a full rebuild.
+Yes — update the `label` in the `projects` array in `~/.obsidian_vault_sync.conf`. Old notes keep their old tag; new ones use the new label. To retag everything, bump `format_version` to trigger a full rebuild.
 
 ---
 

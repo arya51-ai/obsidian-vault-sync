@@ -9,7 +9,13 @@
       "Read(//Users/dad/Documents/obsidian/project-notes/.sync/**)",
       "Read(//Users/dad/Documents/obsidian/project-notes/claude-chats/**)",
       "Bash(tree:*)",
-      "Read(//Users/dad/**)"
+      "Read(//Users/dad/**)",
+      "Bash(uv pip install:*)",
+      "Bash(mkdir:*)",
+      "Bash(source:*)",
+      "Bash(pytest:*)",
+      "Bash(test:*)",
+      "Bash(cat:*)"
     ],
     "deny": [],
     "ask": []

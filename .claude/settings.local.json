@@ -8,7 +8,8 @@
       "Read(//Users/dad/Documents/obsidian/project-notes/claude-chats/2026-08/**)",
       "Read(//Users/dad/Documents/obsidian/project-notes/.sync/**)",
       "Read(//Users/dad/Documents/obsidian/project-notes/claude-chats/**)",
-      "Bash(tree:*)"
+      "Bash(tree:*)",
+      "Read(//Users/dad/**)"
     ],
     "deny": [],
     "ask": []

@@ -21,15 +21,7 @@ DEFAULT_CONFIG = {
     "format_version": 4,
     "selective_mode": False,
     "vault_tag": "#vault",
-    "copilot_dir": None,
-    "projects": [
-        {
-            "label": "Example Project",
-            "hub": "project_example",
-            "tag": "example",
-            "kw": ["example", "test"]
-        }
-    ]
+    "copilot_dir": None
 }
 
 # Default CLAUDE_PROJECTS.md template
@@ -40,10 +32,16 @@ This file controls which Claude project directories are synced to Obsidian.
 Use checkboxes to enable/disable projects. Add or remove project paths as needed.
 Paths starting with ~ will be expanded.
 
+You can optionally add project metadata inline using pipe-separated attributes:
+- label: Display name for the project
+- hub: Project hub folder name in Obsidian
+- tag: Tag to apply to notes from this project
+- kw: Comma-separated keywords for matching
+
 **Example:**
 ```
-- [x] ~/.claude/projects/               # Enabled (will be synced)
-- [ ] ~/other/project/.claude/config/   # Disabled (will be skipped)
+- [x] ~/.claude/projects/ | label: My Project | hub: my_project | tag: myproj | kw: python,api
+- [ ] ~/other/project/.claude/config/ | label: Other Project | tag: other
 ```
 
 ## Active Projects
@@ -143,15 +141,21 @@ def create_claude_projects_file(vault_path: Path) -> Path:
     return projects_file
 
 
-def parse_claude_projects(vault_path: Path) -> list:
+def parse_claude_projects(vault_path: Path) -> tuple:
     """
-    Parse CLAUDE_PROJECTS.md and return list of enabled project paths.
+    Parse CLAUDE_PROJECTS.md and return enabled project paths and metadata.
 
-    Looks for markdown checkbox items:
-    - [x] /path/to/project  (enabled)
+    Looks for markdown checkbox items with optional inline metadata:
+    - [x] /path/to/project  (enabled, no metadata)
+    - [x] /path/to/project | label: My Project | tag: myproj  (enabled with metadata)
     - [ ] /path/to/project  (disabled)
 
     Ignores frontmatter and code blocks.
+
+    Returns:
+        tuple: (project_paths, project_metadata)
+            - project_paths: list of enabled project path strings
+            - project_metadata: list of dicts with path and metadata
     """
     projects_file = create_claude_projects_file(vault_path)
 
@@ -161,12 +165,13 @@ def parse_claude_projects(vault_path: Path) -> list:
         raise ConfigError(f"Failed to read {projects_file}: {e}")
 
     enabled_projects = []
+    project_metadata = []
     in_frontmatter = False
     in_code_block = False
 
-    # Match markdown checkbox items: - [x] path
-    # Pattern: optional whitespace, dash, [x] or [X], then the path
-    pattern = r'^\s*-\s*\[([xX])\]\s+(.+?)(?:\s+#.*)?$'
+    # Match markdown checkbox items: - [x] path | optional metadata
+    # Pattern: optional whitespace, dash, [x] or [X], path, optional pipe and metadata
+    pattern = r'^\s*-\s*\[([xX])\]\s+([^\|#]+?)(?:\s*\|\s*(.+?))?(?:\s+#.*)?$'
 
     for line in content.split('\n'):
         # Handle frontmatter (--- ... ---)
@@ -191,17 +196,38 @@ def parse_claude_projects(vault_path: Path) -> list:
         if match:
             checked = match.group(1).lower() == 'x'
             path_str = match.group(2).strip()
+            metadata_str = match.group(3)
 
             if checked and path_str:
                 # Expand ~ and environment variables
                 expanded_path = Path(path_str).expanduser()
-                enabled_projects.append(str(expanded_path))
+                path_abs = str(expanded_path)
+                enabled_projects.append(path_abs)
+
+                # Parse inline metadata if present
+                metadata = {'path': path_abs}
+                if metadata_str:
+                    # Parse pipe-separated key: value pairs
+                    parts = [p.strip() for p in metadata_str.split('|')]
+                    for part in parts:
+                        if ':' in part:
+                            key, value = part.split(':', 1)
+                            key = key.strip()
+                            value = value.strip()
+
+                            # Handle keywords as a list
+                            if key == 'kw':
+                                metadata[key] = [k.strip() for k in value.split(',')]
+                            else:
+                                metadata[key] = value
+
+                project_metadata.append(metadata)
 
     if not enabled_projects:
         print("\n⚠️  Warning: No enabled projects found in {projects_file}", file=sys.stderr)
         print("Please edit the file and check (use [x]) the projects you want to sync.\n", file=sys.stderr)
 
-    return enabled_projects
+    return enabled_projects, project_metadata
 
 
 def validate_config(config: dict) -> None:
@@ -235,7 +261,7 @@ def load_full_config() -> dict:
 
     Returns a merged config dict with:
     - Settings from ~/.obsidian_vault_sync.conf
-    - Claude project paths from CLAUDE_PROJECTS.md
+    - Claude project paths and metadata from CLAUDE_PROJECTS.md
     """
     # Load main config
     config = load_config()
@@ -246,11 +272,35 @@ def load_full_config() -> dict:
     # Validate
     validate_config(config)
 
-    # Parse Claude projects
-    claude_project_paths = parse_claude_projects(vault_path)
+    # Parse Claude projects (returns paths and metadata)
+    claude_project_paths, project_metadata = parse_claude_projects(vault_path)
+
+    # Merge metadata from CLAUDE_PROJECTS.md with legacy config
+    # Priority: inline metadata > config file projects array
+    merged_projects = []
+
+    # Start with metadata from CLAUDE_PROJECTS.md
+    for meta in project_metadata:
+        merged_projects.append(meta)
+
+    # Add legacy projects from config file if not already present
+    # Match by path if possible, otherwise just include them
+    if 'projects' in config:
+        for legacy_proj in config['projects']:
+            # Legacy projects don't have a path, so just add them with default fields
+            # These can be used as fallbacks or defaults
+            merged_projects.append({
+                'label': legacy_proj.get('label'),
+                'hub': legacy_proj.get('hub'),
+                'tag': legacy_proj.get('tag'),
+                'kw': legacy_proj.get('kw', []),
+                'path': None  # Legacy project without path
+            })
 
     # Add to config
     config['claude_project_paths'] = claude_project_paths
+    config['project_metadata'] = project_metadata  # New: metadata from CLAUDE_PROJECTS.md
+    config['projects'] = merged_projects  # Merged: inline + legacy
     config['vault_path_resolved'] = vault_path
 
     return config
@@ -265,12 +315,27 @@ if __name__ == "__main__":
         print("✓ Configuration loaded successfully!\n")
         print(f"Vault path: {config['vault_path_resolved']}")
         print(f"Conversation folder: {config['conversation_folder']}")
-        print(f"Claude project paths ({len(config['claude_project_paths'])}):")
+        print(f"\nClaude project paths ({len(config['claude_project_paths'])}):")
         for path in config['claude_project_paths']:
             print(f"  - {path}")
-        print(f"\nProjects ({len(config['projects'])}):")
+        print(f"\nProject metadata from CLAUDE_PROJECTS.md ({len(config['project_metadata'])}):")
+        for proj in config['project_metadata']:
+            meta_parts = [f"path={proj['path']}"]
+            if 'label' in proj:
+                meta_parts.append(f"label={proj['label']}")
+            if 'hub' in proj:
+                meta_parts.append(f"hub={proj['hub']}")
+            if 'tag' in proj:
+                meta_parts.append(f"tag={proj['tag']}")
+            if 'kw' in proj:
+                meta_parts.append(f"kw={','.join(proj['kw'])}")
+            print(f"  - {' | '.join(meta_parts)}")
+        print(f"\nAll projects (merged) ({len(config['projects'])}):")
         for proj in config['projects']:
-            print(f"  - {proj['label']} ({proj['tag']})")
+            if proj.get('path'):
+                print(f"  - {proj.get('label', 'Unlabeled')} ({proj.get('tag', 'no-tag')}) @ {proj['path']}")
+            else:
+                print(f"  - {proj.get('label', 'Unlabeled')} ({proj.get('tag', 'no-tag')}) [legacy]")
     except ConfigError as e:
         print(f"✗ Configuration error:\n{e}", file=sys.stderr)
         sys.exit(1)

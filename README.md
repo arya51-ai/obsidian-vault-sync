@@ -1,5 +1,5 @@
 ---
-lastSync: Thu Aug 13 2026 08:14:48 GMT+0100 (British Summer Time)
+lastSync: Thu Aug 13 2026 13:01:34 GMT+0100 (British Summer Time)
 ---
 # obsidian-vault-sync
 
@@ -77,17 +77,16 @@ On first run, the script automatically creates two configuration files:
   "format_version": 4,
   "selective_mode": false,
   "vault_tag": "#vault",
-  "copilot_dir": null,
-  "projects": [...]
+  "copilot_dir": null
 }
 ```
 
-**`{vault}/claude-chats/CLAUDE_PROJECTS.md`** - Project paths with checkbox syntax
+**`{vault}/claude-chats/CLAUDE_PROJECTS.md`** - Project paths with optional metadata
 ```markdown
 ## Active Projects
 
-- [x] ~/.claude/projects/
-- [x] ~/src/my-project/.claude/config/projects/
+- [x] ~/.claude/projects/ | label: My App | hub: my_app | tag: myapp | kw: python,api
+- [x] ~/src/my-project/.claude/config/projects/ | label: Work Project | tag: work
 
 ## Additional Projects
 
@@ -118,39 +117,33 @@ Edit `CLAUDE_PROJECTS.md` (created in your vault under `claude-chats/`):
 nano ~/path/to/vault/claude-chats/CLAUDE_PROJECTS.md
 ```
 
-Enable projects by checking the boxes:
+Enable projects by checking the boxes and optionally add metadata inline:
 - `[x]` = enabled (will be synced)
 - `[ ]` = disabled (will be skipped)
 
-The script will automatically discover and sync all projects in each enabled base path. Each project's conversations will be organized into separate subdirectories under `Conversations/`, and memory folders will be symlinked separately under `Memory/`.
-
-### 5. Customize project classification (optional)
-
-Edit the `projects` array in `~/.obsidian_vault_sync.conf`:
-
-```json
-"projects": [
-  {
-    "label": "My App",
-    "hub": "project_myapp",
-    "tag": "myapp",
-    "kw": ["my app", "backend", "auth"]
-  },
-  {
-    "label": "Work Notes",
-    "hub": "project_work",
-    "tag": "work",
-    "kw": ["standup", "sprint", "jira"]
-  }
-]
+**Basic example:**
+```markdown
+- [x] ~/.claude/projects/
+- [ ] ~/other/project/.claude/config/
 ```
 
+**With inline metadata (optional):**
+```markdown
+- [x] ~/.claude/projects/ | label: My App | hub: project_myapp | tag: myapp | kw: python,api,backend
+- [x] ~/work/.claude/config/projects/ | label: Work Notes | tag: work | kw: standup,sprint,jira
+```
+
+Metadata attributes:
 - `label` — display name in the vault
 - `hub` — your memory note filename (without `.md`)
 - `tag` — Obsidian tag for filtering
-- `kw` — keywords that identify this project (title match = 3×, body = 1×)
+- `kw` — comma-separated keywords that identify this project (title match = 3×, body = 1×)
 
-### 6. Run sync
+All attributes are optional. Use pipe (`|`) to separate the path from metadata, and pipes to separate multiple attributes.
+
+The script will automatically discover and sync all projects in each enabled base path. Each project's conversations will be organized into separate subdirectories under `Conversations/`, and memory folders will be symlinked separately under `Memory/`.
+
+### 5. Run sync
 
 ```bash
 python3 sync.py
@@ -307,22 +300,15 @@ Each Claude project directory gets its own subfolder under `Conversations/` and 
 
 ### Add a project
 
-Edit `~/.obsidian_vault_sync.conf` and add to the `projects` array:
+Edit `{vault}/claude-chats/CLAUDE_PROJECTS.md` and add a new line with optional metadata:
 
-```json
-"projects": [
-  {
-    "label": "New Project",
-    "hub": "project_new",
-    "tag": "new",
-    "kw": ["keyword1", "keyword2"]
-  }
-]
+```markdown
+- [x] ~/path/to/project/.claude/config/projects/ | label: New Project | hub: project_new | tag: new | kw: keyword1,keyword2
 ```
 
 Run sync — new sessions matching those keywords are classified automatically.
 
-### Add or remove Claude project directories
+### Enable or disable Claude project directories
 
 Edit `{vault}/claude-chats/CLAUDE_PROJECTS.md` and use checkboxes:
 

@@ -41,9 +41,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 try:
-    from config import load_full_config, ConfigError
+    from obsidian_vault_sync.config import load_full_config, ConfigError
 except ImportError:
-    print("Error: config.py not found. Please ensure config.py is in the same directory as sync.py", file=sys.stderr)
+    print("Error: config module not found. Please ensure package is installed properly.", file=sys.stderr)
     sys.exit(1)
 
 # Global configuration (loaded from config files)

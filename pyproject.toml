@@ -1,0 +1,89 @@
+[project]
+name = "obsidian-vault-sync"
+version = "3.0.0"
+description = "Sync Claude (and Copilot) sessions to Obsidian notes"
+readme = "README.md"
+requires-python = ">=3.9"
+license = {file = "LICENSE"}
+authors = [
+    {name = "Your Name"}
+]
+keywords = ["obsidian", "claude", "sync", "notes"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+
+# No runtime dependencies
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-cov>=4.1.0",
+]
+
+[project.scripts]
+obsidian-vault-sync = "obsidian_vault_sync.sync:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/obsidian_vault_sync"]
+
+[tool.pytest.ini_options]
+minversion = "6.0"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = [
+    "-ra",
+    "--showlocals",
+    "--verbose",
+    "--color=yes",
+    "--durations=10",
+    "--strict-markers",
+]
+markers = [
+    "unit: Unit tests for individual functions",
+    "integration: Integration tests that test multiple components",
+    "slow: Tests that take longer to run",
+    "requires_config: Tests that require configuration files",
+]
+norecursedirs = [
+    ".git",
+    ".venv",
+    "venv",
+    "env",
+    "__pycache__",
+    "*.egg-info",
+    ".pytest_cache",
+]
+console_output_style = "progress"
+log_cli = false
+log_cli_level = "INFO"
+log_cli_format = "%(asctime)s [%(levelname)s] %(message)s"
+log_cli_date_format = "%Y-%m-%d %H:%M:%S"
+filterwarnings = [
+    "error",
+    "ignore::DeprecationWarning",
+    "ignore::PendingDeprecationWarning",
+]
+
+[tool.coverage.run]
+source = ["obsidian_vault_sync"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false

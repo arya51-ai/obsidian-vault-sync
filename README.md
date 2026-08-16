@@ -1,5 +1,5 @@
 ---
-lastSync: Thu Aug 13 2026 13:01:34 GMT+0100 (British Summer Time)
+lastSync: Sat Aug 15 2026 12:14:51 GMT+0100 (British Summer Time)
 ---
 # obsidian-vault-sync
 
@@ -54,17 +54,31 @@ This means:
 
 ## Quick start
 
-### 1. Clone
+### 1. Install
 
 ```bash
+# Clone the repository
 git clone https://github.com/arya51-ai/obsidian-vault-sync.git
 cd obsidian-vault-sync
+
+# Install with uv (recommended)
+uv venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+uv pip install -e .
+
+# Or install with pip
+pip install -e .
 ```
 
 ### 2. First run (auto-configuration)
 
 ```bash
-python3 sync.py
+obsidian-vault-sync
+```
+
+Or run the module directly:
+```bash
+python -m obsidian_vault_sync.sync
 ```
 
 On first run, the script automatically creates two configuration files:
@@ -202,8 +216,8 @@ launchctl load ~/Library/LaunchAgents/com.obsidian.vault-sync.plist
 ### Linux / cron
 
 ```bash
-# Every 30 minutes
-*/30 * * * * python3 /path/to/obsidian-vault-sync/sync.py >> ~/.vault-sync.log 2>&1
+# Every 30 minutes (adjust path to your installation)
+*/30 * * * * /path/to/venv/bin/obsidian-vault-sync >> ~/.vault-sync.log 2>&1
 ```
 
 ---
@@ -221,7 +235,19 @@ Add to `~/.claude/claude_desktop_config.json`:
   "mcpServers": {
     "obsidian-vault-sync": {
       "command": "python3",
-      "args": ["/path/to/obsidian-vault-sync/mcp_server.py"]
+      "args": ["-m", "obsidian_vault_sync.mcp_server"]
+    }
+  }
+}
+```
+
+Or if you installed to a specific virtual environment:
+```json
+{
+  "mcpServers": {
+    "obsidian-vault-sync": {
+      "command": "/path/to/venv/bin/python3",
+      "args": ["-m", "obsidian_vault_sync.mcp_server"]
     }
   }
 }

@@ -22,8 +22,6 @@ import sys
 import subprocess
 from pathlib import Path
 
-SYNC_SCRIPT = Path(__file__).parent / "sync.py"
-
 TOOLS = [
     {
         "name": "sync_vault",
@@ -67,7 +65,7 @@ def handle(req):
         inputs = req.get("params", {}).get("arguments", {})
 
         if name == "sync_vault":
-            cmd = [sys.executable, str(SYNC_SCRIPT)]
+            cmd = [sys.executable, "-m", "obsidian_vault_sync.sync"]
 
             # force rebuild: bump FORMAT env var trick — simplest way without
             # modifying sync.py at runtime is to just tell the user after

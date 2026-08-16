@@ -15,7 +15,11 @@
       "Bash(source:*)",
       "Bash(pytest:*)",
       "Bash(test:*)",
-      "Bash(cat:*)"
+      "Bash(cat:*)",
+      "Bash(git mv:*)",
+      "Bash(git rm:*)",
+      "Bash(python:*)",
+      "Bash(obsidian-vault-sync:*)"
     ],
     "deny": [],
     "ask": []

@@ -204,7 +204,7 @@ def mock_copilot_file(tmp_path, sample_copilot_chat):
 @pytest.fixture(autouse=True)
 def reset_sync_globals():
     """Reset sync.py global variables before each test"""
-    import sync
+    from obsidian_vault_sync import sync
 
     # Store original values
     original_values = {

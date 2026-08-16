@@ -8,10 +8,7 @@ from pathlib import Path
 from unittest.mock import patch, MagicMock
 
 # Import core functions from sync module
-import sys
-sys.path.insert(0, str(Path(__file__).parent.parent))
-
-import sync
+from obsidian_vault_sync import sync
 
 
 class TestClassify:

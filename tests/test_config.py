@@ -8,7 +8,7 @@ from unittest.mock import patch, mock_open
 import tempfile
 import os
 
-from config import (
+from obsidian_vault_sync.config import (
     get_config_path,
     create_default_config,
     load_config,
@@ -37,7 +37,7 @@ class TestDefaultConfig:
     def test_create_default_config_creates_file(self, tmp_path, monkeypatch):
         """Test that default config file is created"""
         config_file = tmp_path / ".obsidian_vault_sync.conf"
-        monkeypatch.setattr("config.get_config_path", lambda: config_file)
+        monkeypatch.setattr("obsidian_vault_sync.config.get_config_path", lambda: config_file)
 
         result = create_default_config()
 
@@ -53,7 +53,7 @@ class TestDefaultConfig:
     def test_create_default_config_does_not_overwrite(self, tmp_path, monkeypatch):
         """Test that existing config is not overwritten"""
         config_file = tmp_path / ".obsidian_vault_sync.conf"
-        monkeypatch.setattr("config.get_config_path", lambda: config_file)
+        monkeypatch.setattr("obsidian_vault_sync.config.get_config_path", lambda: config_file)
 
         # Create existing config with custom value
         custom_config = {"vault_path": "/custom/path", "format_version": 99}
@@ -74,7 +74,7 @@ class TestLoadConfig:
     def test_load_config_success(self, tmp_path, monkeypatch):
         """Test successful config loading"""
         config_file = tmp_path / ".obsidian_vault_sync.conf"
-        monkeypatch.setattr("config.get_config_path", lambda: config_file)
+        monkeypatch.setattr("obsidian_vault_sync.config.get_config_path", lambda: config_file)
 
         config_data = {
             "vault_path": str(tmp_path / "vault"),
@@ -92,7 +92,7 @@ class TestLoadConfig:
     def test_load_config_invalid_json(self, tmp_path, monkeypatch):
         """Test error handling for invalid JSON"""
         config_file = tmp_path / ".obsidian_vault_sync.conf"
-        monkeypatch.setattr("config.get_config_path", lambda: config_file)
+        monkeypatch.setattr("obsidian_vault_sync.config.get_config_path", lambda: config_file)
 
         config_file.write_text("{invalid json")
 
@@ -103,7 +103,7 @@ class TestLoadConfig:
     def test_load_config_missing_vault_path(self, tmp_path, monkeypatch):
         """Test error when vault_path is missing"""
         config_file = tmp_path / ".obsidian_vault_sync.conf"
-        monkeypatch.setattr("config.get_config_path", lambda: config_file)
+        monkeypatch.setattr("obsidian_vault_sync.config.get_config_path", lambda: config_file)
 
         config_file.write_text(json.dumps({"format_version": 4}))
 
@@ -264,7 +264,7 @@ class TestLoadFullConfig:
         projects_file.parent.mkdir(parents=True, exist_ok=True)
         projects_file.write_text("- [x] ~/.claude/projects/")
 
-        monkeypatch.setattr("config.get_config_path", lambda: config_file)
+        monkeypatch.setattr("obsidian_vault_sync.config.get_config_path", lambda: config_file)
 
         config = load_full_config()
 

@@ -8,13 +8,13 @@ from pathlib import Path
 
 # Import helper functions from sync module
 from obsidian_vault_sync.sync import (
-    sanitize,
-    strip_noise,
-    short,
-    tool_summary,
-    render_user,
-    render_asst,
-    parse_ts
+    _sanitize as sanitize,
+    _strip_noise as strip_noise,
+    _short as short,
+    _tool_summary as tool_summary,
+    _render_user as render_user,
+    _render_asst as render_asst,
+    _parse_ts as parse_ts
 )
 
 

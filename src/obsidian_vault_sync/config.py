@@ -59,14 +59,14 @@ class ConfigError(Exception):
     """Configuration error"""
 
 
-def get_config_path() -> Path:
+def _get_config_path() -> Path:
     """Get the path to the main config file."""
     return Path.home() / ".obsidian_vault_sync.conf"
 
 
-def create_default_config() -> Path:
+def _create_default_config() -> Path:
     """Create default config file and return its path."""
-    config_path = get_config_path()
+    config_path = _get_config_path()
 
     if config_path.exists():
         return config_path
@@ -89,9 +89,9 @@ def create_default_config() -> Path:
     return config_path
 
 
-def load_config() -> dict:
+def _load_config() -> dict:
     """Load configuration from ~/.obsidian_vault_sync.conf."""
-    config_path = create_default_config()
+    config_path = _create_default_config()
 
     try:
         config = json.loads(config_path.read_text(encoding='utf-8'))
@@ -113,14 +113,14 @@ def load_config() -> dict:
     return config
 
 
-def get_claude_projects_path(vault_path: Path) -> Path:
+def _get_claude_projects_path(vault_path: Path) -> Path:
     """Get the path to CLAUDE_PROJECTS.md."""
     return vault_path / "claude-chats" / "CLAUDE_PROJECTS.md"
 
 
-def create_claude_projects_file(vault_path: Path) -> Path:
+def _create_claude_projects_file(vault_path: Path) -> Path:
     """Create CLAUDE_PROJECTS.md with template and return its path."""
-    projects_file = get_claude_projects_path(vault_path)
+    projects_file = _get_claude_projects_path(vault_path)
 
     if projects_file.exists():
         return projects_file
@@ -141,7 +141,7 @@ def create_claude_projects_file(vault_path: Path) -> Path:
     return projects_file
 
 
-def parse_claude_projects(vault_path: Path) -> tuple:
+def _parse_claude_projects(vault_path: Path) -> tuple:
     """
     Parse CLAUDE_PROJECTS.md and return enabled project paths and metadata.
 
@@ -157,7 +157,7 @@ def parse_claude_projects(vault_path: Path) -> tuple:
             - project_paths: list of enabled project path strings
             - project_metadata: list of dicts with path and metadata
     """
-    projects_file = create_claude_projects_file(vault_path)
+    projects_file = _create_claude_projects_file(vault_path)
 
     try:
         content = projects_file.read_text(encoding='utf-8')
@@ -230,7 +230,7 @@ def parse_claude_projects(vault_path: Path) -> tuple:
     return enabled_projects, project_metadata
 
 
-def validate_config(config: dict) -> None:
+def _validate_config(config: dict) -> None:
     """Validate configuration and raise ConfigError if invalid."""
     vault_path = Path(config['vault_path']).expanduser()
 
@@ -238,13 +238,13 @@ def validate_config(config: dict) -> None:
     if not vault_path.exists():
         raise ConfigError(
             f"Vault path does not exist: {vault_path}\n"
-            f"Please create the directory or update 'vault_path' in {get_config_path()}"
+            f"Please create the directory or update 'vault_path' in {_get_config_path()}"
         )
 
     if not vault_path.is_dir():
         raise ConfigError(
             f"Vault path is not a directory: {vault_path}\n"
-            f"Please update 'vault_path' in {get_config_path()}"
+            f"Please update 'vault_path' in {_get_config_path()}"
         )
 
     # Check if vault is writable
@@ -264,16 +264,16 @@ def load_full_config() -> dict:
     - Claude project paths and metadata from CLAUDE_PROJECTS.md
     """
     # Load main config
-    config = load_config()
+    config = _load_config()
 
     # Expand vault path
     vault_path = Path(config['vault_path']).expanduser()
 
     # Validate
-    validate_config(config)
+    _validate_config(config)
 
     # Parse Claude projects (returns paths and metadata)
-    claude_project_paths, project_metadata = parse_claude_projects(vault_path)
+    claude_project_paths, project_metadata = _parse_claude_projects(vault_path)
 
     # Merge metadata from CLAUDE_PROJECTS.md with legacy config
     # Priority: inline metadata > config file projects array
@@ -305,6 +305,7 @@ def load_full_config() -> dict:
 
     return config
 
+# python  src/obsidian_vault_sync/config.py 
 
 if __name__ == "__main__":
     """Test configuration loading."""

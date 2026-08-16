@@ -59,7 +59,7 @@ COPILOT_DIR = None
 PROJECTS = None
 MISC = {"label": "Misc", "hub": None, "tag": "misc", "kw": []}
 
-def classify(title, body):
+def _classify(title, body):
     """Classify conversation by keyword match (title 3x weight, body 1x)."""
     tl, bl = (title or "").lower(), (body or "").lower()
     best, best_score = None, 0
@@ -71,22 +71,22 @@ def classify(title, body):
 
 # ---------- helpers ---------------------------------------------------------
 
-def load_manifest():
+def _load_manifest():
     try:    return json.loads(MANIFEST.read_text())
     except Exception: return {}
 
-def save_manifest(m):
+def _save_manifest(m):
     MANIFEST.parent.mkdir(parents=True, exist_ok=True)
     MANIFEST.write_text(json.dumps(m))
 
-def sanitize(name, maxlen=70):
+def _sanitize(name, maxlen=70):
     """Remove invalid filename characters."""
     name = re.sub(r'[\\/:\*\?"<>\|\n\r\t]', ' ', name or '')
     name = name.replace('[', '(').replace(']', ')')
     name = re.sub(r'\s+', ' ', name).strip()
     return name[:maxlen].strip() or "Untitled"
 
-def strip_noise(text):
+def _strip_noise(text):
     """Remove system tags from Claude transcripts."""
     if not text: return ""
     for tag in ("system-reminder", "command-message", "command-name",
@@ -94,44 +94,44 @@ def strip_noise(text):
         text = re.sub(rf'<{tag}>.*?</{tag}>', '', text, flags=re.S)
     return text.strip()
 
-def short(s, n=200):
+def _short(s, n=200):
     """Truncate string to n chars."""
     if not isinstance(s, str):
         s = json.dumps(s, ensure_ascii=False)
     s = re.sub(r'\s+', ' ', s).strip()
     return s[:n] + ('...' if len(s) > n else '')
 
-def tool_summary(name, inp):
+def _tool_summary(name, inp):
     """Format tool call as summary line."""
     inp = inp or {}
     detail = ""
     for k in ('command', 'file_path', 'path', 'pattern', 'query',
               'url', 'prompt', 'description', 'skill'):
         if k in inp and inp[k]:
-            detail = f" - `{short(inp[k], 110)}`"
+            detail = f" - `{_short(inp[k], 110)}`"
             break
     return f"\U0001F527 **{name}**{detail}"
 
-def render_user(content):
+def _render_user(content):
     """Extract and format user turn content."""
     parts, human = [], False
     if isinstance(content, str):
-        t = strip_noise(content)
+        t = _strip_noise(content)
         if t: human, parts = True, [t]
     elif isinstance(content, list):
         for b in content:
             if not isinstance(b, dict): continue
             if b.get('type') == 'text':
-                t = strip_noise(b.get('text', ''))
+                t = _strip_noise(b.get('text', ''))
                 if t: human = True; parts.append(t)
             elif b.get('type') == 'tool_result':
                 c = b.get('content', '')
                 if isinstance(c, list):
                     c = ' '.join(x.get('text', '') for x in c if isinstance(x, dict))
-                if c: parts.append(f"> ↳ *result:* {short(c, 200)}")
+                if c: parts.append(f"> ↳ *result:* {_short(c, 200)}")
     return human, "\n\n".join(parts).strip()
 
-def render_asst(content):
+def _render_asst(content):
     """Extract and format assistant turn content."""
     parts = []
     if isinstance(content, str):
@@ -143,10 +143,10 @@ def render_asst(content):
             if bt == 'text' and b.get('text', '').strip():
                 parts.append(b['text'].strip())
             elif bt == 'tool_use':
-                parts.append(tool_summary(b.get('name', '?'), b.get('input')))
+                parts.append(_tool_summary(b.get('name', '?'), b.get('input')))
     return "\n\n".join(parts).strip()
 
-def parse_ts(ts):
+def _parse_ts(ts):
     """Parse ISO timestamp or unix ms timestamp."""
     if not ts: return None
     try:
@@ -157,14 +157,14 @@ def parse_ts(ts):
     except Exception:
         return None
 
-def write_note(turns, title, date, ym, sid, proj, conv_dir, source="claude"):
+def _write_note(turns, title, date, ym, sid, proj, conv_dir, source="claude"):
     """Write a conversation to a markdown note and return the output path."""
     hub = proj["hub"]
     outdir = conv_dir / ym
     outdir.mkdir(parents=True, exist_ok=True)
-    out = outdir / f"{date} - {sanitize(title)}.md"
+    out = outdir / f"{date} - {_sanitize(title)}.md"
     if out.exists():
-        out = outdir / f"{date} - {sanitize(title, 60)} ({sid[:8]}).md"
+        out = outdir / f"{date} - {_sanitize(title, 60)} ({sid[:8]}).md"
 
     src_tag = f"claude/conversation" if source == "claude" else f"copilot/conversation"
     fm = ['---',
@@ -195,7 +195,7 @@ def write_note(turns, title, date, ym, sid, proj, conv_dir, source="claude"):
 
 # ---------- claude core -----------------------------------------------------
 
-def convert(path, manifest, conv_dir):
+def _convert(path, manifest, conv_dir):
     """Convert a single Claude .jsonl transcript to a markdown note."""
     sid   = Path(path).stem
     mtime = os.path.getmtime(path)
@@ -221,13 +221,13 @@ def convert(path, manifest, conv_dir):
             cwd = d.get('cwd') or cwd
             content = (d.get('message') or {}).get('content')
             if t == 'user':
-                human, md = render_user(content)
+                human, md = _render_user(content)
                 if md:
                     turns.append(('user' if human else 'result', md))
                     if human and not first_human:
                         first_human = md[:500]
             else:
-                md = render_asst(content)
+                md = _render_asst(content)
                 if md: turns.append(('asst', md))
 
     if not turns:
@@ -241,16 +241,16 @@ def convert(path, manifest, conv_dir):
             manifest[sid] = {'mtime': mtime, 'out': '', 'skipped': True}
             return None
 
-    dt   = parse_ts(first_ts) or datetime.fromtimestamp(mtime, tz=timezone.utc)
+    dt   = _parse_ts(first_ts) or datetime.fromtimestamp(mtime, tz=timezone.utc)
     date = dt.strftime('%Y-%m-%d'); ym = dt.strftime('%Y-%m')
     if not title:
         seed  = next((x[1] for x in turns if x[0] == 'user'), turns[0][1])
-        title = short(seed, 55)
+        title = _short(seed, 55)
 
-    proj = classify(title, first_human + " " + (Path(cwd).name if cwd else ""))
+    proj = _classify(title, first_human + " " + (Path(cwd).name if cwd else ""))
     hub  = proj["hub"]
 
-    out = write_note(turns, title, date, ym, sid, proj, conv_dir, source="claude")
+    out = _write_note(turns, title, date, ym, sid, proj, conv_dir, source="claude")
 
     old = (rec or {}).get('out')
     if old and old != str(out) and Path(old).exists():
@@ -294,7 +294,7 @@ def _parse_copilot_file(path):
             # timestamp (unix ms or ISO)
             if not first_ts:
                 ts = req.get('timestamp') or req.get('time')
-                first_ts = parse_ts(ts)
+                first_ts = _parse_ts(ts)
 
             # assistant response — several possible shapes
             resp = req.get('response') or req.get('result') or ""
@@ -334,13 +334,13 @@ def _parse_copilot_file(path):
             elif role in ('assistant', 'copilot', 'model'):
                 turns.append(('asst', content.strip()))
             if not first_ts:
-                first_ts = parse_ts(msg.get('timestamp') or msg.get('time'))
+                first_ts = _parse_ts(msg.get('timestamp') or msg.get('time'))
         return sid, None, turns, first_ts
 
     return None, None, [], None
 
 
-def convert_copilot(path, manifest, conv_dir):
+def _convert_copilot(path, manifest, conv_dir):
     """Convert a single exported Copilot Chat JSON file to a markdown note."""
     sid   = f"copilot_{Path(path).stem}"
     mtime = os.path.getmtime(path)
@@ -365,11 +365,11 @@ def convert_copilot(path, manifest, conv_dir):
     date = dt.strftime('%Y-%m-%d'); ym = dt.strftime('%Y-%m')
     if not title:
         seed  = next((md for kind, md in turns if kind == 'user'), turns[0][1])
-        title = short(seed, 55)
+        title = _short(seed, 55)
 
     first_human = next((md for kind, md in turns if kind == 'user'), "")
-    proj = classify(title, first_human[:500])
-    out  = write_note(turns, title, date, ym, sid, proj, conv_dir, source="copilot")
+    proj = _classify(title, first_human[:500])
+    out  = _write_note(turns, title, date, ym, sid, proj, conv_dir, source="copilot")
 
     old = (rec or {}).get('out')
     if old and old != str(out) and Path(old).exists():
@@ -381,7 +381,7 @@ def convert_copilot(path, manifest, conv_dir):
 
 # ---------- vault setup -----------------------------------------------------
 
-def ensure_memory_link(mem_src, project_name):
+def _ensure_memory_link(mem_src, project_name):
     """Symlink memory into vault for a specific project."""
     mem_parent = VAULT / "Memory"
     # If Memory is a symlink from old version, remove it
@@ -396,7 +396,7 @@ def ensure_memory_link(mem_src, project_name):
     try: link.symlink_to(mem_src, target_is_directory=True)
     except Exception as e: print(f"  ! memory symlink for {project_name}: {e}", file=sys.stderr)
 
-def ensure_home():
+def _ensure_home():
     """Create Home.md if missing."""
     home = VAULT / "Home.md"
     if home.exists(): return
@@ -411,7 +411,7 @@ def ensure_home():
         "```sh\npython3 sync.py\n```\n",
         encoding='utf-8')
 
-def build_index(manifest):
+def _build_index(manifest):
     """Generate Conversations/_Index.md."""
     groups = defaultdict(list)
     for sid, rec in manifest.items():
@@ -473,8 +473,8 @@ def main():
     load_configuration()
 
     CONV_DIR.mkdir(parents=True, exist_ok=True)
-    ensure_home()
-    manifest = load_manifest()
+    _ensure_home()
+    manifest = _load_manifest()
     if manifest.get('_format') != FORMAT:
         for m in CONV_DIR.rglob('*.md'):
             if m.name != '_Index.md':
@@ -502,7 +502,7 @@ def main():
 
             # Ensure memory link for this project
             if mem_src.exists():
-                ensure_memory_link(mem_src, project_name)
+                _ensure_memory_link(mem_src, project_name)
 
             # Claude sessions for this project
             files = sorted(glob.glob(str(project_dir / "*.jsonl")))
@@ -513,7 +513,7 @@ def main():
             new = 0
             for i, p in enumerate(files):
                 try:
-                    if convert(p, manifest, conv_dir): new += 1
+                    if _convert(p, manifest, conv_dir): new += 1
                 except Exception as e:
                     print(f"  ! {Path(p).name}: {e}", file=sys.stderr)
                 if (i + 1) % 150 == 0:
@@ -534,12 +534,12 @@ def main():
             # Use default CONV_DIR for Copilot sessions
             for p in cop_files:
                 try:
-                    if convert_copilot(p, manifest, CONV_DIR): cop_new += 1
+                    if _convert_copilot(p, manifest, CONV_DIR): cop_new += 1
                 except Exception as e:
                     print(f"  ! copilot {Path(p).name}: {e}", file=sys.stderr)
 
-    save_manifest(manifest)
-    build_index(manifest)
+    _save_manifest(manifest)
+    _build_index(manifest)
 
     total = len([m for m in CONV_DIR.rglob('*.md') if not m.name.startswith('_')])
     print(f"\nVault: {VAULT}")

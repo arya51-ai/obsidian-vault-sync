@@ -19,7 +19,9 @@
       "Bash(git mv:*)",
       "Bash(git rm:*)",
       "Bash(python:*)",
-      "Bash(obsidian-vault-sync:*)"
+      "Bash(obsidian-vault-sync:*)",
+      "Bash(PYTHONPATH=src python3:*)",
+      "Bash(uv run pytest:*)"
     ],
     "deny": [],
     "ask": []

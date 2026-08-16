@@ -25,34 +25,34 @@ class TestClassify:
 
     def test_classify_title_match(self):
         """Test classification based on title keyword"""
-        result = sync.classify("Python tutorial", "Some body text")
+        result = sync._classify("Python tutorial", "Some body text")
         assert result["label"] == "Python"
         assert result["tag"] == "python"
 
     def test_classify_body_match(self):
         """Test classification based on body keyword"""
-        result = sync.classify("General question", "I need help with django")
+        result = sync._classify("General question", "I need help with django")
         assert result["label"] == "Python"
 
     def test_classify_title_weighted_higher(self):
         """Test that title matches are weighted higher than body"""
-        result = sync.classify("JavaScript question", "I also use python")
+        result = sync._classify("JavaScript question", "I also use python")
         assert result["label"] == "JavaScript"
 
     def test_classify_multiple_keywords(self):
         """Test matching multiple keywords"""
-        result = sync.classify("React and Node project", "")
+        result = sync._classify("React and Node project", "")
         assert result["label"] == "JavaScript"
 
     def test_classify_no_match_returns_misc(self):
         """Test that no match returns MISC"""
-        result = sync.classify("Random topic", "No keywords here")
+        result = sync._classify("Random topic", "No keywords here")
         assert result["label"] == "Misc"
         assert result["hub"] is None
 
     def test_classify_case_insensitive(self):
         """Test that matching is case-insensitive"""
-        result = sync.classify("PYTHON TUTORIAL", "")
+        result = sync._classify("PYTHON TUTORIAL", "")
         assert result["label"] == "Python"
 
 
@@ -66,7 +66,7 @@ class TestManifest:
         manifest_file.write_text(json.dumps(data))
 
         sync.MANIFEST = manifest_file
-        result = sync.load_manifest()
+        result = sync._load_manifest()
 
         assert result == data
         assert "session1" in result
@@ -76,7 +76,7 @@ class TestManifest:
         manifest_file = tmp_path / "nonexistent.json"
         sync.MANIFEST = manifest_file
 
-        result = sync.load_manifest()
+        result = sync._load_manifest()
 
         assert result == {}
 
@@ -86,7 +86,7 @@ class TestManifest:
         sync.MANIFEST = manifest_file
 
         data = {"session1": {"mtime": 123456, "out": "file.md"}}
-        sync.save_manifest(data)
+        sync._save_manifest(data)
 
         assert manifest_file.exists()
         loaded = json.loads(manifest_file.read_text())
@@ -111,7 +111,7 @@ class TestWriteNote:
         ]
         proj = {"label": "Test", "hub": "test-hub", "tag": "test"}
 
-        result = sync.write_note(
+        result = sync._write_note(
             turns=turns,
             title="Test Conversation",
             date="2024-01-15",
@@ -136,7 +136,7 @@ class TestWriteNote:
         ]
         proj = {"label": "Python", "hub": "python-hub", "tag": "python"}
 
-        result = sync.write_note(
+        result = sync._write_note(
             turns=turns,
             title="Python Question",
             date="2024-01-15",
@@ -172,7 +172,7 @@ class TestWriteNote:
         turns = [("user", "Test")]
         proj = {"label": "Misc", "hub": None, "tag": "misc"}
 
-        result = sync.write_note(
+        result = sync._write_note(
             turns=turns,
             title="Test",
             date="2024-01-15",
@@ -192,7 +192,7 @@ class TestWriteNote:
         turns = [("user", "Test"), ("asst", "Response")]
         proj = {"label": "Test", "hub": None, "tag": "test"}
 
-        result = sync.write_note(
+        result = sync._write_note(
             turns=turns,
             title="Copilot Chat",
             date="2024-01-15",
@@ -214,7 +214,7 @@ class TestWriteNote:
         proj = {"label": "Test", "hub": None, "tag": "test"}
 
         # Create first note
-        result1 = sync.write_note(
+        result1 = sync._write_note(
             turns=turns,
             title="Same Title",
             date="2024-01-15",
@@ -226,7 +226,7 @@ class TestWriteNote:
         )
 
         # Create second note with same title
-        result2 = sync.write_note(
+        result2 = sync._write_note(
             turns=turns,
             title="Same Title",
             date="2024-01-15",
@@ -276,7 +276,7 @@ class TestConvert:
         transcript.write_text("\n".join(lines))
 
         manifest = {}
-        result = sync.convert(str(transcript), manifest, conv_dir)
+        result = sync._convert(str(transcript), manifest, conv_dir)
 
         assert result is not None
         assert result.exists()
@@ -297,11 +297,11 @@ class TestConvert:
 
         # First conversion
         manifest = {}
-        result1 = sync.convert(str(transcript), manifest, conv_dir)
+        result1 = sync._convert(str(transcript), manifest, conv_dir)
         assert result1 is not None
 
         # Second conversion without changes
-        result2 = sync.convert(str(transcript), manifest, conv_dir)
+        result2 = sync._convert(str(transcript), manifest, conv_dir)
         assert result2 is None  # Should skip
 
     def test_convert_empty_transcript(self, tmp_path):
@@ -311,7 +311,7 @@ class TestConvert:
         transcript.write_text("")
 
         manifest = {}
-        result = sync.convert(str(transcript), manifest, conv_dir)
+        result = sync._convert(str(transcript), manifest, conv_dir)
 
         assert result is None
         assert "session" in manifest
@@ -332,7 +332,7 @@ class TestConvert:
         transcript.write_text("\n".join(lines))
 
         manifest = {}
-        result = sync.convert(str(transcript), manifest, conv_dir)
+        result = sync._convert(str(transcript), manifest, conv_dir)
 
         assert result is None  # Should be skipped
         assert manifest["session"].get("skipped") is True
@@ -417,7 +417,7 @@ class TestBuildIndex:
             }
         }
 
-        sync.build_index(manifest)
+        sync._build_index(manifest)
 
         index_file = sync.CONV_DIR / "_Index.md"
         assert index_file.exists()

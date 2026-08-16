@@ -43,7 +43,7 @@ TOOLS = [
 ]
 
 
-def handle(req):
+def _handle(req):
     method = req.get("method", "")
     rid    = req.get("id")
 
@@ -107,7 +107,7 @@ def main():
             continue
         try:
             req  = json.loads(line)
-            resp = handle(req)
+            resp = _handle(req)
             if resp is not None:
                 print(json.dumps(resp), flush=True)
         except Exception as e:

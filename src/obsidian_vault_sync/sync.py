@@ -543,6 +543,12 @@ def _build_index(manifest):
 
 
 def main():
+    parser = argparse.ArgumentParser(
+        description="Obsidian Vault Sync - Convert Claude (and Copilot) sessions to Obsidian notes",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("--version", "-v", action="version", version=f"%(prog)s {__version__}")
+    parser.parse_args()
 
     APP_CONFIG.conv_dir.mkdir(parents=True, exist_ok=True)
     _ensure_home()
@@ -631,10 +637,4 @@ def main():
 # uv run src/obsidian_vault_sync/sync.py
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description="Obsidian Vault Sync - Convert Claude (and Copilot) sessions to Obsidian notes",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    parser.add_argument("--version", "-v", action="version", version=f"%(prog)s {__version__}")
-    args = parser.parse_args()
     main()

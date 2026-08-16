@@ -6,11 +6,23 @@ Exposes sync_vault as a tool you can call from inside Claude chat
 without leaving the terminal or waiting for cron.
 
 Setup (add to ~/.claude/claude_desktop_config.json):
+
+    After installing with `pip install obsidian-vault-sync`:
     {
       "mcpServers": {
         "obsidian-vault-sync": {
           "command": "python3",
-          "args": ["/path/to/obsidian-vault-sync/mcp_server.py"]
+          "args": ["-m", "obsidian_vault_sync.mcp_server"]
+        }
+      }
+    }
+
+    Or, for development (without pip install):
+    {
+      "mcpServers": {
+        "obsidian-vault-sync": {
+          "command": "python3",
+          "args": ["/path/to/obsidian-vault-sync/src/obsidian_vault_sync/mcp_server.py"]
         }
       }
     }

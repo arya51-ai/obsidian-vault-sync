@@ -24,7 +24,10 @@
       "Bash(uv run pytest:*)",
       "Bash(.venv/bin/python -m pytest -q)",
       "Bash(uv run ruff check:*)",
-      "Bash(uv run ruff format:*)"
+      "Bash(uv run ruff format:*)",
+      "Bash(claude-obsidian-sync --version:*)",
+      "Bash(.venv/bin/claude-obsidian-sync:*)",
+      "Bash(.venv/bin/python:*)"
     ],
     "deny": [],
     "ask": []

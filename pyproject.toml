@@ -24,12 +24,6 @@ classifiers = [
 # No runtime dependencies
 dependencies = []
 
-[project.optional-dependencies]
-dev = [
-    "pytest>=8.0.0",
-    "pytest-cov>=4.1.0",
-]
-
 [project.scripts]
 claude-obsidian-sync = "obsidian_vault_sync.sync:main"
 
@@ -116,5 +110,7 @@ ignore = [
 
 [dependency-groups]
 dev = [
+    "pytest>=8.4.2",
+    "pytest-cov>=4.1.0",
     "ruff>=0.16.3",
 ]

@@ -27,7 +27,9 @@
       "Bash(uv run ruff format:*)",
       "Bash(claude-obsidian-sync --version:*)",
       "Bash(.venv/bin/claude-obsidian-sync:*)",
-      "Bash(.venv/bin/python:*)"
+      "Bash(.venv/bin/python:*)",
+      "Bash(uv sync:*)",
+      "Bash(.venv/bin/pytest --cov=obsidian_vault_sync --cov-report=term-missing)"
     ],
     "deny": [],
     "ask": []

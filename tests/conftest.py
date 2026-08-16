@@ -201,35 +201,33 @@ def mock_copilot_file(tmp_path, sample_copilot_chat):
     return copilot
 
 
+@pytest.fixture
+def app_config(tmp_path):
+    """Create a test AppConfig instance"""
+    from pathlib import Path
+    from obsidian_vault_sync.config import AppConfig
+
+    return AppConfig(
+        vault_path_resolved=Path(tmp_path / "vault"),
+        conv_dir=Path(tmp_path / "vault" / "conversations"),
+        manifest_path=Path(tmp_path / "vault" / ".sync" / "manifest.json"),
+        projects=[
+            {"label": "Python", "hub": "python-hub", "tag": "python", "kw": ["python", "django", "flask"]},
+            {"label": "JavaScript", "hub": "js-hub", "tag": "js", "kw": ["javascript", "react", "node"]},
+            {"label": "Data", "hub": "data-hub", "tag": "data", "kw": ["pandas", "numpy", "sql"]}
+        ]
+    )
+
+
 @pytest.fixture(autouse=True)
 def reset_sync_globals():
-    """Reset sync.py global variables before each test"""
+    """Reset sync.py APP_CONFIG before each test"""
     from obsidian_vault_sync import sync
 
-    # Store original values
-    original_values = {
-        'CONFIG': sync.CONFIG,
-        'CLAUDE_PROJECT_PATHS': sync.CLAUDE_PROJECT_PATHS,
-        'VAULT': sync.VAULT,
-        'CONV_DIR': sync.CONV_DIR,
-        'MANIFEST': sync.MANIFEST,
-        'FORMAT': sync.FORMAT,
-        'SELECTIVE_MODE': sync.SELECTIVE_MODE,
-        'VAULT_TAG': sync.VAULT_TAG,
-        'COPILOT_DIR': sync.COPILOT_DIR,
-        'PROJECTS': sync.PROJECTS,
-    }
+    # Store original APP_CONFIG value
+    original_app_config = sync.APP_CONFIG
 
     yield
 
-    # Restore original values
-    sync.CONFIG = original_values['CONFIG']
-    sync.CLAUDE_PROJECT_PATHS = original_values['CLAUDE_PROJECT_PATHS']
-    sync.VAULT = original_values['VAULT']
-    sync.CONV_DIR = original_values['CONV_DIR']
-    sync.MANIFEST = original_values['MANIFEST']
-    sync.FORMAT = original_values['FORMAT']
-    sync.SELECTIVE_MODE = original_values['SELECTIVE_MODE']
-    sync.VAULT_TAG = original_values['VAULT_TAG']
-    sync.COPILOT_DIR = original_values['COPILOT_DIR']
-    sync.PROJECTS = original_values['PROJECTS']
+    # Restore original APP_CONFIG
+    sync.APP_CONFIG = original_app_config

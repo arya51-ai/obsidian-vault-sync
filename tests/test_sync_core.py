@@ -15,43 +15,45 @@ class TestClassify:
     """Test conversation classification"""
 
     def setup_method(self):
-        """Setup test projects"""
-        sync.PROJECTS = [
-            {"label": "Python", "hub": "python-hub", "tag": "python", "kw": ["python", "django", "flask"]},
-            {"label": "JavaScript", "hub": "js-hub", "tag": "js", "kw": ["javascript", "react", "node"]},
-            {"label": "Data", "hub": "data-hub", "tag": "data", "kw": ["pandas", "numpy", "sql"]}
-        ]
-        sync.MISC = {"label": "Misc", "hub": None, "tag": "misc", "kw": []}
+        """Setup test projects and APP_CONFIG"""
+        # APP_CONFIG will be set in individual tests as needed
+        pass
 
-    def test_classify_title_match(self):
+    def test_classify_title_match(self, app_config):
         """Test classification based on title keyword"""
+        sync.APP_CONFIG = app_config
         result = sync._classify("Python tutorial", "Some body text")
         assert result["label"] == "Python"
         assert result["tag"] == "python"
 
-    def test_classify_body_match(self):
+    def test_classify_body_match(self, app_config):
         """Test classification based on body keyword"""
+        sync.APP_CONFIG = app_config
         result = sync._classify("General question", "I need help with django")
         assert result["label"] == "Python"
 
-    def test_classify_title_weighted_higher(self):
+    def test_classify_title_weighted_higher(self, app_config):
         """Test that title matches are weighted higher than body"""
+        sync.APP_CONFIG = app_config
         result = sync._classify("JavaScript question", "I also use python")
         assert result["label"] == "JavaScript"
 
-    def test_classify_multiple_keywords(self):
+    def test_classify_multiple_keywords(self, app_config):
         """Test matching multiple keywords"""
+        sync.APP_CONFIG = app_config
         result = sync._classify("React and Node project", "")
         assert result["label"] == "JavaScript"
 
-    def test_classify_no_match_returns_misc(self):
+    def test_classify_no_match_returns_misc(self, app_config):
         """Test that no match returns MISC"""
+        sync.APP_CONFIG = app_config
         result = sync._classify("Random topic", "No keywords here")
         assert result["label"] == "Misc"
         assert result["hub"] is None
 
-    def test_classify_case_insensitive(self):
+    def test_classify_case_insensitive(self, app_config):
         """Test that matching is case-insensitive"""
+        sync.APP_CONFIG = app_config
         result = sync._classify("PYTHON TUTORIAL", "")
         assert result["label"] == "Python"
 
@@ -61,11 +63,18 @@ class TestManifest:
 
     def test_load_manifest_success(self, tmp_path):
         """Test loading valid manifest"""
+        from pathlib import Path
+        from obsidian_vault_sync.config import AppConfig
+
         manifest_file = tmp_path / "manifest.json"
         data = {"session1": {"mtime": 123456, "out": "file.md"}}
         manifest_file.write_text(json.dumps(data))
 
-        sync.MANIFEST = manifest_file
+        sync.APP_CONFIG = AppConfig(
+            vault_path_resolved=Path(tmp_path / "vault"),
+            conv_dir=Path(tmp_path / "vault" / "conversations"),
+            manifest_path=manifest_file
+        )
         result = sync._load_manifest()
 
         assert result == data
@@ -73,8 +82,15 @@ class TestManifest:
 
     def test_load_manifest_missing_file(self, tmp_path):
         """Test loading when manifest doesn't exist"""
+        from pathlib import Path
+        from obsidian_vault_sync.config import AppConfig
+
         manifest_file = tmp_path / "nonexistent.json"
-        sync.MANIFEST = manifest_file
+        sync.APP_CONFIG = AppConfig(
+            vault_path_resolved=Path(tmp_path / "vault"),
+            conv_dir=Path(tmp_path / "vault" / "conversations"),
+            manifest_path=manifest_file
+        )
 
         result = sync._load_manifest()
 
@@ -82,8 +98,15 @@ class TestManifest:
 
     def test_save_manifest(self, tmp_path):
         """Test saving manifest"""
+        from pathlib import Path
+        from obsidian_vault_sync.config import AppConfig
+
         manifest_file = tmp_path / "manifest.json"
-        sync.MANIFEST = manifest_file
+        sync.APP_CONFIG = AppConfig(
+            vault_path_resolved=Path(tmp_path / "vault"),
+            conv_dir=Path(tmp_path / "vault" / "conversations"),
+            manifest_path=manifest_file
+        )
 
         data = {"session1": {"mtime": 123456, "out": "file.md"}}
         sync._save_manifest(data)
@@ -95,12 +118,6 @@ class TestManifest:
 
 class TestWriteNote:
     """Test write_note function"""
-
-    def setup_method(self):
-        """Setup test data"""
-        sync.PROJECTS = [
-            {"label": "Test", "hub": "test-hub", "tag": "test", "kw": ["test"]}
-        ]
 
     def test_write_note_creates_file(self, tmp_path):
         """Test that write_note creates a markdown file"""
@@ -247,16 +264,10 @@ class TestWriteNote:
 class TestConvert:
     """Test Claude transcript conversion"""
 
-    def setup_method(self):
-        """Setup test environment"""
-        sync.PROJECTS = [
-            {"label": "Test", "hub": "test-hub", "tag": "test", "kw": ["test"]}
-        ]
-        sync.MISC = {"label": "Misc", "hub": None, "tag": "misc", "kw": []}
-        sync.SELECTIVE_MODE = False
-
-    def test_convert_basic_transcript(self, tmp_path):
+    def test_convert_basic_transcript(self, tmp_path, app_config):
         """Test converting a basic Claude transcript"""
+        sync.APP_CONFIG = app_config
+
         # Create test transcript
         transcript = tmp_path / "session.jsonl"
         conv_dir = tmp_path / "conversations"
@@ -285,8 +296,10 @@ class TestConvert:
         assert "Hello Claude" in content
         assert "Hello! How can I help?" in content
 
-    def test_convert_skips_unchanged_file(self, tmp_path):
+    def test_convert_skips_unchanged_file(self, tmp_path, app_config):
         """Test that unchanged files are skipped"""
+        sync.APP_CONFIG = app_config
+
         transcript = tmp_path / "session.jsonl"
         conv_dir = tmp_path / "conversations"
 
@@ -319,8 +332,19 @@ class TestConvert:
 
     def test_convert_selective_mode(self, tmp_path):
         """Test selective mode with vault tag"""
-        sync.SELECTIVE_MODE = True
-        sync.VAULT_TAG = "#vault"
+        from pathlib import Path
+        from obsidian_vault_sync.config import AppConfig
+
+        sync.APP_CONFIG = AppConfig(
+            vault_path_resolved=Path(tmp_path / "vault"),
+            conv_dir=Path(tmp_path / "vault" / "conversations"),
+            manifest_path=Path(tmp_path / "vault" / ".sync" / "manifest.json"),
+            selective_mode=True,
+            vault_tag="#vault",
+            projects=[
+                {"label": "Test", "hub": "test-hub", "tag": "test", "kw": ["test"]}
+            ]
+        )
 
         transcript = tmp_path / "session.jsonl"
         conv_dir = tmp_path / "conversations"
@@ -386,31 +410,37 @@ class TestCopilotParsing:
 class TestBuildIndex:
     """Test index building"""
 
-    def setup_method(self):
-        """Setup test environment"""
-        sync.PROJECTS = [
-            {"label": "Python", "hub": "python-hub", "tag": "python", "kw": []},
-            {"label": "JavaScript", "hub": "js-hub", "tag": "js", "kw": []}
-        ]
-
     def test_build_index(self, tmp_path):
         """Test building conversation index"""
-        sync.CONV_DIR = tmp_path / "conversations"
-        sync.CONV_DIR.mkdir()
+        from pathlib import Path
+        from obsidian_vault_sync.config import AppConfig
+
+        conv_dir = tmp_path / "conversations"
+        conv_dir.mkdir(parents=True, exist_ok=True)
+
+        sync.APP_CONFIG = AppConfig(
+            vault_path_resolved=Path(tmp_path / "vault"),
+            conv_dir=conv_dir,
+            manifest_path=Path(tmp_path / "vault" / ".sync" / "manifest.json"),
+            projects=[
+                {"label": "Python", "hub": "python-hub", "tag": "python", "kw": []},
+                {"label": "JavaScript", "hub": "js-hub", "tag": "js", "kw": []}
+            ]
+        )
 
         # Create some test notes
-        (sync.CONV_DIR / "2024-01-15 - Python Test.md").touch()
-        (sync.CONV_DIR / "2024-01-16 - JS Test.md").touch()
+        (sync.APP_CONFIG.conv_dir / "2024-01-15 - Python Test.md").touch()
+        (sync.APP_CONFIG.conv_dir / "2024-01-16 - JS Test.md").touch()
 
         manifest = {
             "sess1": {
-                "out": str(sync.CONV_DIR / "2024-01-15 - Python Test.md"),
+                "out": str(sync.APP_CONFIG.conv_dir / "2024-01-15 - Python Test.md"),
                 "date": "2024-01-15",
                 "project": "Python",
                 "hub": "python-hub"
             },
             "sess2": {
-                "out": str(sync.CONV_DIR / "2024-01-16 - JS Test.md"),
+                "out": str(sync.APP_CONFIG.conv_dir / "2024-01-16 - JS Test.md"),
                 "date": "2024-01-16",
                 "project": "JavaScript",
                 "hub": "js-hub"
@@ -419,7 +449,7 @@ class TestBuildIndex:
 
         sync._build_index(manifest)
 
-        index_file = sync.CONV_DIR / "_Index.md"
+        index_file = sync.APP_CONFIG.conv_dir / "_Index.md"
         assert index_file.exists()
 
         content = index_file.read_text()

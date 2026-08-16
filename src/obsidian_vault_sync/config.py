@@ -7,10 +7,13 @@ Handles two-tier configuration:
 2. {vault}/claude-chats/CLAUDE_PROJECTS.md - Project paths with checkbox syntax
 """
 
+from __future__ import annotations
+
 import json
 import os
 import re
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
@@ -57,6 +60,42 @@ Add additional project paths below (one per line with checkbox):
 
 class ConfigError(Exception):
     """Configuration error"""
+
+
+@dataclass
+class AppConfig:
+    """Application configuration holder.
+
+    This dataclass replaces the global configuration variables and provides
+    a clean, typed interface for accessing application settings.
+    """
+    # Core paths
+    vault_path_resolved: Path
+    conv_dir: Path
+    manifest_path: Path
+
+    # Claude project settings
+    claude_project_paths: list[str] = field(default_factory=list)
+    project_metadata: list[dict[str, any]] = field(default_factory=list)
+    projects: list[dict[str, any]] = field(default_factory=list)
+
+    # Configuration settings
+    vault_path: str = ""
+    conversation_folder: str = "claude-chats"
+    format_version: int = 4
+    selective_mode: bool = False
+    vault_tag: str = "#vault"
+    copilot_dir: str | None = None
+
+    # Miscellaneous project
+    misc_project: dict[str, any] = field(
+        default_factory=lambda: {"label": "Misc", "hub": None, "tag": "misc", "kw": []}
+    )
+
+    @property
+    def manifest(self) -> Path:
+        """Alias for manifest_path for backward compatibility."""
+        return self.manifest_path
 
 
 def _get_config_path() -> Path:
@@ -255,11 +294,28 @@ def _validate_config(config: dict) -> None:
         )
 
 
-def load_full_config() -> dict:
+# Global APP_CONFIG instance (initialized on first access)
+_APP_CONFIG: AppConfig | None = None
+
+
+def get_app_config() -> AppConfig:
+    """
+    Get the global APP_CONFIG instance.
+
+    Lazily loads configuration on first access.
+    Subsequent calls return the cached instance.
+    """
+    global _APP_CONFIG
+    if _APP_CONFIG is None:
+        _APP_CONFIG = load_full_config()
+    return _APP_CONFIG
+
+
+def load_full_config() -> AppConfig:
     """
     Load complete configuration from both sources.
 
-    Returns a merged config dict with:
+    Returns an AppConfig instance with:
     - Settings from ~/.obsidian_vault_sync.conf
     - Claude project paths and metadata from CLAUDE_PROJECTS.md
     """
@@ -297,13 +353,25 @@ def load_full_config() -> dict:
                 'path': None  # Legacy project without path
             })
 
-    # Add to config
-    config['claude_project_paths'] = claude_project_paths
-    config['project_metadata'] = project_metadata  # New: metadata from CLAUDE_PROJECTS.md
-    config['projects'] = merged_projects  # Merged: inline + legacy
-    config['vault_path_resolved'] = vault_path
+    # Build conversation directory and manifest path
+    conv_dir = vault_path / config.get('conversation_folder', 'claude-chats')
+    manifest_path = vault_path / ".sync" / "manifest.json"
 
-    return config
+    # Create and return AppConfig instance
+    return AppConfig(
+        vault_path_resolved=vault_path,
+        conv_dir=conv_dir,
+        manifest_path=manifest_path,
+        claude_project_paths=claude_project_paths,
+        project_metadata=project_metadata,
+        projects=merged_projects,
+        vault_path=config['vault_path'],
+        conversation_folder=config.get('conversation_folder', 'claude-chats'),
+        format_version=config.get('format_version', 4),
+        selective_mode=config.get('selective_mode', False),
+        vault_tag=config.get('vault_tag', '#vault'),
+        copilot_dir=config.get('copilot_dir'),
+    )
 
 # python  src/obsidian_vault_sync/config.py 
 
@@ -314,13 +382,13 @@ if __name__ == "__main__":
     try:
         config = load_full_config()
         print("✓ Configuration loaded successfully!\n")
-        print(f"Vault path: {config['vault_path_resolved']}")
-        print(f"Conversation folder: {config['conversation_folder']}")
-        print(f"\nClaude project paths ({len(config['claude_project_paths'])}):")
-        for path in config['claude_project_paths']:
+        print(f"Vault path: {config.vault_path_resolved}")
+        print(f"Conversation folder: {config.conversation_folder}")
+        print(f"\nClaude project paths ({len(config.claude_project_paths)}):")
+        for path in config.claude_project_paths:
             print(f"  - {path}")
-        print(f"\nProject metadata from CLAUDE_PROJECTS.md ({len(config['project_metadata'])}):")
-        for proj in config['project_metadata']:
+        print(f"\nProject metadata from CLAUDE_PROJECTS.md ({len(config.project_metadata)}):")
+        for proj in config.project_metadata:
             meta_parts = [f"path={proj['path']}"]
             if 'label' in proj:
                 meta_parts.append(f"label={proj['label']}")
@@ -331,8 +399,8 @@ if __name__ == "__main__":
             if 'kw' in proj:
                 meta_parts.append(f"kw={','.join(proj['kw'])}")
             print(f"  - {' | '.join(meta_parts)}")
-        print(f"\nAll projects (merged) ({len(config['projects'])}):")
-        for proj in config['projects']:
+        print(f"\nAll projects (merged) ({len(config.projects)}):")
+        for proj in config.projects:
             if proj.get('path'):
                 print(f"  - {proj.get('label', 'Unlabeled')} ({proj.get('tag', 'no-tag')}) @ {proj['path']}")
             else:

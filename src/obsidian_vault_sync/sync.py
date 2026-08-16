@@ -41,43 +41,33 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 try:
-    from obsidian_vault_sync.config import load_full_config, ConfigError
+    from obsidian_vault_sync.config import AppConfig, ConfigError, get_app_config
 except ImportError:
     print("Error: config module not found. Please ensure package is installed properly.", file=sys.stderr)
     sys.exit(1)
 
-# Global configuration (loaded from config files)
-CONFIG = None
-CLAUDE_PROJECT_PATHS = None
-VAULT = None
-CONV_DIR = None
-MANIFEST = None
-FORMAT = None
-SELECTIVE_MODE = None
-VAULT_TAG = None
-COPILOT_DIR = None
-PROJECTS = None
-MISC = {"label": "Misc", "hub": None, "tag": "misc", "kw": []}
+# Global configuration (loaded lazily via get_app_config())
+APP_CONFIG: AppConfig | None = None
 
 def _classify(title, body):
     """Classify conversation by keyword match (title 3x weight, body 1x)."""
     tl, bl = (title or "").lower(), (body or "").lower()
     best, best_score = None, 0
-    for proj in PROJECTS:
+    for proj in APP_CONFIG.projects:
         score = sum((3 if k in tl else 0) + (1 if k in bl else 0) for k in proj["kw"])
         if score > best_score:
             best, best_score = proj, score
-    return best or MISC
+    return best or APP_CONFIG.misc_project
 
 # ---------- helpers ---------------------------------------------------------
 
 def _load_manifest():
-    try:    return json.loads(MANIFEST.read_text())
+    try:    return json.loads(APP_CONFIG.manifest_path.read_text())
     except Exception: return {}
 
 def _save_manifest(m):
-    MANIFEST.parent.mkdir(parents=True, exist_ok=True)
-    MANIFEST.write_text(json.dumps(m))
+    APP_CONFIG.manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    APP_CONFIG.manifest_path.write_text(json.dumps(m))
 
 def _sanitize(name, maxlen=70):
     """Remove invalid filename characters."""
@@ -235,9 +225,9 @@ def _convert(path, manifest, conv_dir):
         return None
 
     # selective sync: skip unless #vault appears somewhere in the conversation
-    if SELECTIVE_MODE:
+    if APP_CONFIG.selective_mode:
         all_text = " ".join(md for _, md in turns)
-        if VAULT_TAG not in all_text:
+        if APP_CONFIG.vault_tag not in all_text:
             manifest[sid] = {'mtime': mtime, 'out': '', 'skipped': True}
             return None
 
@@ -355,9 +345,9 @@ def _convert_copilot(path, manifest, conv_dir):
         manifest[sid] = {'mtime': mtime, 'out': ''}
         return None
 
-    if SELECTIVE_MODE:
+    if APP_CONFIG.selective_mode:
         all_text = " ".join(md for _, md in turns)
-        if VAULT_TAG not in all_text:
+        if APP_CONFIG.vault_tag not in all_text:
             manifest[sid] = {'mtime': mtime, 'out': '', 'skipped': True}
             return None
 
@@ -383,7 +373,7 @@ def _convert_copilot(path, manifest, conv_dir):
 
 def _ensure_memory_link(mem_src, project_name):
     """Symlink memory into vault for a specific project."""
-    mem_parent = VAULT / "Memory"
+    mem_parent = APP_CONFIG.vault_path_resolved / "Memory"
     # If Memory is a symlink from old version, remove it
     if mem_parent.is_symlink():
         try: mem_parent.unlink()
@@ -398,7 +388,7 @@ def _ensure_memory_link(mem_src, project_name):
 
 def _ensure_home():
     """Create Home.md if missing."""
-    home = VAULT / "Home.md"
+    home = APP_CONFIG.vault_path_resolved / "Home.md"
     if home.exists(): return
     home.write_text(
         "---\ntitle: Obsidian Vault\ntags: [claude/home]\n---\n\n"
@@ -420,7 +410,7 @@ def _build_index(manifest):
         if not out or not Path(out).exists(): continue
         groups[rec.get('project', 'Misc')].append(
             (rec.get('date', ''), Path(out).stem, rec.get('hub')))
-    order = [p["label"] for p in PROJECTS] + ["Misc"]
+    order = [p["label"] for p in APP_CONFIG.projects] + ["Misc"]
     total = sum(len(v) for v in groups.values())
     L = ['---', 'title: Conversations Index', 'tags: [claude/index]', '---', '',
          f'# \U0001F4AC Conversations ({total})', '',
@@ -434,36 +424,24 @@ def _build_index(manifest):
         L.append(head); L.append('')
         for _, stem, _ in sorted(items, reverse=True):
             L.append(f'- [[{stem}]]')
-    (CONV_DIR / "_Index.md").write_text("\n".join(L), encoding='utf-8')
+    (APP_CONFIG.conv_dir / "_Index.md").write_text("\n".join(L), encoding='utf-8')
 
 # ---------- configuration loading ----------------------------------------------
 
 def load_configuration():
-    """Load configuration from config files and set global variables."""
-    global CONFIG, CLAUDE_PROJECT_PATHS, VAULT, CONV_DIR, MANIFEST, FORMAT
-    global SELECTIVE_MODE, VAULT_TAG, COPILOT_DIR, PROJECTS
+    """Load configuration from config files and set global APP_CONFIG."""
+    global APP_CONFIG
 
     try:
-        CONFIG = load_full_config()
+        APP_CONFIG = get_app_config()
     except ConfigError as e:
         print(f"\n✗ Configuration error:\n{e}\n", file=sys.stderr)
         sys.exit(1)
 
-    # Set global variables from config
-    VAULT = CONFIG['vault_path_resolved']
-    CONV_DIR = VAULT / CONFIG.get('conversation_folder', 'claude-chats')
-    MANIFEST = VAULT / ".sync" / "manifest.json"
-    FORMAT = CONFIG.get('format_version', 4)
-    SELECTIVE_MODE = CONFIG.get('selective_mode', False)
-    VAULT_TAG = CONFIG.get('vault_tag', '#vault')
-    COPILOT_DIR = CONFIG.get('copilot_dir')
-    PROJECTS = CONFIG.get('projects', [])
-    CLAUDE_PROJECT_PATHS = CONFIG.get('claude_project_paths', [])
-
     # Validate that we have project paths
-    if not CLAUDE_PROJECT_PATHS:
+    if not APP_CONFIG.claude_project_paths:
         print("\n⚠️  Warning: No Claude project paths configured.", file=sys.stderr)
-        print(f"Please edit {VAULT / 'claude-chats' / 'CLAUDE_PROJECTS.md'}", file=sys.stderr)
+        print(f"Please edit {APP_CONFIG.vault_path_resolved / 'claude-chats' / 'CLAUDE_PROJECTS.md'}", file=sys.stderr)
         print("and enable at least one project with [x] checkbox.\n", file=sys.stderr)
 
 # ---------- main ------------------------------------------------------------
@@ -472,21 +450,21 @@ def main():
     # Load configuration first
     load_configuration()
 
-    CONV_DIR.mkdir(parents=True, exist_ok=True)
+    APP_CONFIG.conv_dir.mkdir(parents=True, exist_ok=True)
     _ensure_home()
     manifest = _load_manifest()
-    if manifest.get('_format') != FORMAT:
-        for m in CONV_DIR.rglob('*.md'):
+    if manifest.get('_format') != APP_CONFIG.format_version:
+        for m in APP_CONFIG.conv_dir.rglob('*.md'):
             if m.name != '_Index.md':
                 try: m.unlink()
                 except Exception: pass
-        manifest = {'_format': FORMAT}
+        manifest = {'_format': APP_CONFIG.format_version}
 
     total_files = 0
     total_new = 0
 
     # Iterate over all Claude project paths
-    for base_path_str in CLAUDE_PROJECT_PATHS:
+    for base_path_str in APP_CONFIG.claude_project_paths:
         base_path = Path(base_path_str).expanduser()
         if not base_path.exists():
             print(f"  ! Path does not exist: {base_path}", file=sys.stderr)
@@ -498,7 +476,7 @@ def main():
         for project_dir in project_dirs:
             project_name = project_dir.name
             mem_src = project_dir / "memory"
-            conv_dir = CONV_DIR / project_name
+            conv_dir = APP_CONFIG.conv_dir / project_name
 
             # Ensure memory link for this project
             if mem_src.exists():
@@ -525,27 +503,27 @@ def main():
 
     # Copilot sessions (opt-in)
     cop_new = 0
-    if COPILOT_DIR:
-        cop_files = sorted(glob.glob(str(Path(COPILOT_DIR) / "*.json")))
+    if APP_CONFIG.copilot_dir:
+        cop_files = sorted(glob.glob(str(Path(APP_CONFIG.copilot_dir) / "*.json")))
         if not cop_files:
-            print(f"  ! COPILOT_DIR set but no .json files found in {COPILOT_DIR}",
+            print(f"  ! COPILOT_DIR set but no .json files found in {APP_CONFIG.copilot_dir}",
                   file=sys.stderr)
         else:
             # Use default CONV_DIR for Copilot sessions
             for p in cop_files:
                 try:
-                    if _convert_copilot(p, manifest, CONV_DIR): cop_new += 1
+                    if _convert_copilot(p, manifest, APP_CONFIG.conv_dir): cop_new += 1
                 except Exception as e:
                     print(f"  ! copilot {Path(p).name}: {e}", file=sys.stderr)
 
     _save_manifest(manifest)
     _build_index(manifest)
 
-    total = len([m for m in CONV_DIR.rglob('*.md') if not m.name.startswith('_')])
-    print(f"\nVault: {VAULT}")
-    mode  = f" [selective: {VAULT_TAG}]" if SELECTIVE_MODE else ""
+    total = len([m for m in APP_CONFIG.conv_dir.rglob('*.md') if not m.name.startswith('_')])
+    print(f"\nVault: {APP_CONFIG.vault_path_resolved}")
+    mode  = f" [selective: {APP_CONFIG.vault_tag}]" if APP_CONFIG.selective_mode else ""
     print(f"Claude: {total_files} scanned | {total_new} new/updated{mode}")
-    if COPILOT_DIR:
+    if APP_CONFIG.copilot_dir:
         print(f"Copilot: {cop_new} new/updated")
     print(f"Total notes: {total}")
 

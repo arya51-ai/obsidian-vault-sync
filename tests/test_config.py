@@ -268,10 +268,11 @@ class TestLoadFullConfig:
 
         config = load_full_config()
 
-        assert config["vault_path_resolved"] == vault
-        assert config["conversation_folder"] == "chats"
-        assert config["selective_mode"] is True
-        assert config["vault_tag"] == "#sync"
-        assert len(config["claude_project_paths"]) >= 1
-        assert "project_metadata" in config
-        assert "projects" in config
+        # Now it returns an AppConfig instance
+        assert config.vault_path_resolved == vault
+        assert config.conversation_folder == "chats"
+        assert config.selective_mode is True
+        assert config.vault_tag == "#sync"
+        assert len(config.claude_project_paths) >= 1
+        assert len(config.project_metadata) >= 0
+        assert len(config.projects) >= 0

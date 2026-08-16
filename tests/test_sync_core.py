@@ -1,13 +1,11 @@
 """Tests for sync.py core conversion logic"""
 
 import json
-import pytest
-from datetime import datetime, timezone
 from pathlib import Path
-from unittest.mock import patch, MagicMock
 
 # Import core functions from sync module
 from obsidian_vault_sync import sync
+from obsidian_vault_sync.config import AppConfig
 
 
 class TestClassify:
@@ -16,7 +14,6 @@ class TestClassify:
     def setup_method(self):
         """Setup test projects and APP_CONFIG"""
         # APP_CONFIG will be set in individual tests as needed
-        pass
 
     def test_classify_title_match(self, app_config):
         """Test classification based on title keyword"""
@@ -62,9 +59,6 @@ class TestManifest:
 
     def test_load_manifest_success(self, tmp_path):
         """Test loading valid manifest"""
-        from pathlib import Path
-        from obsidian_vault_sync.config import AppConfig
-
         manifest_file = tmp_path / "manifest.json"
         data = {"session1": {"mtime": 123456, "out": "file.md"}}
         manifest_file.write_text(json.dumps(data))
@@ -72,7 +66,7 @@ class TestManifest:
         sync.APP_CONFIG = AppConfig(
             vault_path_resolved=Path(tmp_path / "vault"),
             conv_dir=Path(tmp_path / "vault" / "conversations"),
-            manifest_path=manifest_file
+            manifest_path=manifest_file,
         )
         result = sync._load_manifest()
 
@@ -81,14 +75,11 @@ class TestManifest:
 
     def test_load_manifest_missing_file(self, tmp_path):
         """Test loading when manifest doesn't exist"""
-        from pathlib import Path
-        from obsidian_vault_sync.config import AppConfig
-
         manifest_file = tmp_path / "nonexistent.json"
         sync.APP_CONFIG = AppConfig(
             vault_path_resolved=Path(tmp_path / "vault"),
             conv_dir=Path(tmp_path / "vault" / "conversations"),
-            manifest_path=manifest_file
+            manifest_path=manifest_file,
         )
 
         result = sync._load_manifest()
@@ -97,14 +88,11 @@ class TestManifest:
 
     def test_save_manifest(self, tmp_path):
         """Test saving manifest"""
-        from pathlib import Path
-        from obsidian_vault_sync.config import AppConfig
-
         manifest_file = tmp_path / "manifest.json"
         sync.APP_CONFIG = AppConfig(
             vault_path_resolved=Path(tmp_path / "vault"),
             conv_dir=Path(tmp_path / "vault" / "conversations"),
-            manifest_path=manifest_file
+            manifest_path=manifest_file,
         )
 
         data = {"session1": {"mtime": 123456, "out": "file.md"}}
@@ -121,10 +109,7 @@ class TestWriteNote:
     def test_write_note_creates_file(self, tmp_path):
         """Test that write_note creates a markdown file"""
         conv_dir = tmp_path / "conversations"
-        turns = [
-            ("user", "Hello"),
-            ("asst", "Hi there!")
-        ]
+        turns = [("user", "Hello"), ("asst", "Hi there!")]
         proj = {"label": "Test", "hub": "test-hub", "tag": "test"}
 
         result = sync._write_note(
@@ -135,7 +120,7 @@ class TestWriteNote:
             sid="test123",
             proj=proj,
             conv_dir=conv_dir,
-            source="claude"
+            source="claude",
         )
 
         assert result.exists()
@@ -148,7 +133,7 @@ class TestWriteNote:
         conv_dir = tmp_path / "conversations"
         turns = [
             ("user", "What is Python?"),
-            ("asst", "Python is a programming language")
+            ("asst", "Python is a programming language"),
         ]
         proj = {"label": "Python", "hub": "python-hub", "tag": "python"}
 
@@ -160,7 +145,7 @@ class TestWriteNote:
             sid="sess001",
             proj=proj,
             conv_dir=conv_dir,
-            source="claude"
+            source="claude",
         )
 
         content = result.read_text()
@@ -196,7 +181,7 @@ class TestWriteNote:
             sid="test",
             proj=proj,
             conv_dir=conv_dir,
-            source="claude"
+            source="claude",
         )
 
         content = result.read_text()
@@ -216,7 +201,7 @@ class TestWriteNote:
             sid="cop001",
             proj=proj,
             conv_dir=conv_dir,
-            source="copilot"
+            source="copilot",
         )
 
         content = result.read_text()
@@ -238,7 +223,7 @@ class TestWriteNote:
             sid="sess001",
             proj=proj,
             conv_dir=conv_dir,
-            source="claude"
+            source="claude",
         )
 
         # Create second note with same title
@@ -250,7 +235,7 @@ class TestWriteNote:
             sid="sess002",
             proj=proj,
             conv_dir=conv_dir,
-            source="claude"
+            source="claude",
         )
 
         # Should create two different files
@@ -273,15 +258,14 @@ class TestConvert:
 
         lines = [
             json.dumps({"type": "ai-title", "aiTitle": "Test Session"}),
-            json.dumps({
-                "type": "user",
-                "timestamp": "2024-01-15T10:00:00Z",
-                "message": {"content": "Hello Claude"}
-            }),
-            json.dumps({
-                "type": "assistant",
-                "message": {"content": "Hello! How can I help?"}
-            })
+            json.dumps(
+                {
+                    "type": "user",
+                    "timestamp": "2024-01-15T10:00:00Z",
+                    "message": {"content": "Hello Claude"},
+                }
+            ),
+            json.dumps({"type": "assistant", "message": {"content": "Hello! How can I help?"}}),
         ]
         transcript.write_text("\n".join(lines))
 
@@ -302,9 +286,7 @@ class TestConvert:
         transcript = tmp_path / "session.jsonl"
         conv_dir = tmp_path / "conversations"
 
-        lines = [
-            json.dumps({"type": "user", "message": {"content": "Test"}})
-        ]
+        lines = [json.dumps({"type": "user", "message": {"content": "Test"}})]
         transcript.write_text("\n".join(lines))
 
         # First conversion
@@ -331,27 +313,20 @@ class TestConvert:
 
     def test_convert_selective_mode(self, tmp_path):
         """Test selective mode with vault tag"""
-        from pathlib import Path
-        from obsidian_vault_sync.config import AppConfig
-
         sync.APP_CONFIG = AppConfig(
             vault_path_resolved=Path(tmp_path / "vault"),
             conv_dir=Path(tmp_path / "vault" / "conversations"),
             manifest_path=Path(tmp_path / "vault" / ".sync" / "manifest.json"),
             selective_mode=True,
             vault_tag="#vault",
-            projects=[
-                {"label": "Test", "hub": "test-hub", "tag": "test", "kw": ["test"]}
-            ]
+            projects=[{"label": "Test", "hub": "test-hub", "tag": "test", "kw": ["test"]}],
         )
 
         transcript = tmp_path / "session.jsonl"
         conv_dir = tmp_path / "conversations"
 
         # Transcript without vault tag
-        lines = [
-            json.dumps({"type": "user", "message": {"content": "Regular message"}})
-        ]
+        lines = [json.dumps({"type": "user", "message": {"content": "Regular message"}})]
         transcript.write_text("\n".join(lines))
 
         manifest = {}
@@ -374,13 +349,13 @@ class TestCopilotParsing:
                 {
                     "message": {"text": "How do I use Python?"},
                     "timestamp": 1705318200000,
-                    "response": {"value": "Python is easy to learn"}
+                    "response": {"value": "Python is easy to learn"},
                 }
-            ]
+            ],
         }
         copilot_file.write_text(json.dumps(data))
 
-        sid, title, turns, ts = sync._parse_copilot_file(str(copilot_file))
+        sid, title, turns, _ts = sync._parse_copilot_file(str(copilot_file))
 
         assert sid == "cop001"
         assert title == "Test Chat"
@@ -394,11 +369,11 @@ class TestCopilotParsing:
         data = [
             {"role": "user", "content": "First message"},
             {"role": "assistant", "content": "First response"},
-            {"role": "user", "content": "Second message"}
+            {"role": "user", "content": "Second message"},
         ]
         copilot_file.write_text(json.dumps(data))
 
-        sid, title, turns, ts = sync._parse_copilot_file(str(copilot_file))
+        _sid, _title, turns, _ts = sync._parse_copilot_file(str(copilot_file))
 
         assert len(turns) == 3
         assert turns[0] == ("user", "First message")
@@ -411,9 +386,6 @@ class TestBuildIndex:
 
     def test_build_index(self, tmp_path):
         """Test building conversation index"""
-        from pathlib import Path
-        from obsidian_vault_sync.config import AppConfig
-
         conv_dir = tmp_path / "conversations"
         conv_dir.mkdir(parents=True, exist_ok=True)
 
@@ -423,8 +395,8 @@ class TestBuildIndex:
             manifest_path=Path(tmp_path / "vault" / ".sync" / "manifest.json"),
             projects=[
                 {"label": "Python", "hub": "python-hub", "tag": "python", "kw": []},
-                {"label": "JavaScript", "hub": "js-hub", "tag": "js", "kw": []}
-            ]
+                {"label": "JavaScript", "hub": "js-hub", "tag": "js", "kw": []},
+            ],
         )
 
         # Create some test notes
@@ -436,14 +408,14 @@ class TestBuildIndex:
                 "out": str(sync.APP_CONFIG.conv_dir / "2024-01-15 - Python Test.md"),
                 "date": "2024-01-15",
                 "project": "Python",
-                "hub": "python-hub"
+                "hub": "python-hub",
             },
             "sess2": {
                 "out": str(sync.APP_CONFIG.conv_dir / "2024-01-16 - JS Test.md"),
                 "date": "2024-01-16",
                 "project": "JavaScript",
-                "hub": "js-hub"
-            }
+                "hub": "js-hub",
+            },
         }
 
         sync._build_index(manifest)

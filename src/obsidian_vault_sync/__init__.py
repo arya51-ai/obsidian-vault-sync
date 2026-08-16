@@ -2,10 +2,10 @@
 
 __version__ = "3.0.0"
 
-from obsidian_vault_sync.config import  AppConfig, APP_CONFIG
+from obsidian_vault_sync.config import APP_CONFIG, AppConfig
 
 __all__ = [
-    "__version__",
+    "APP_CONFIG",
     "AppConfig",
-    APP_CONFIG
+    "__version__",
 ]

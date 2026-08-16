@@ -1,19 +1,28 @@
 """Tests for sync.py helper functions"""
 
-import json
-import pytest
-from datetime import datetime, timezone
-from pathlib import Path
+from datetime import datetime
 
 # Import helper functions from sync module
 from obsidian_vault_sync.sync import (
-    _sanitize as sanitize,
-    _strip_noise as strip_noise,
-    _short as short,
-    _tool_summary as tool_summary,
-    _render_user as render_user,
+    _parse_ts as parse_ts,
+)
+from obsidian_vault_sync.sync import (
     _render_asst as render_asst,
-    _parse_ts as parse_ts
+)
+from obsidian_vault_sync.sync import (
+    _render_user as render_user,
+)
+from obsidian_vault_sync.sync import (
+    _sanitize as sanitize,
+)
+from obsidian_vault_sync.sync import (
+    _short as short,
+)
+from obsidian_vault_sync.sync import (
+    _strip_noise as strip_noise,
+)
+from obsidian_vault_sync.sync import (
+    _tool_summary as tool_summary,
 )
 
 
@@ -194,7 +203,7 @@ class TestRenderUser:
         """Test list content with text blocks"""
         content = [
             {"type": "text", "text": "First message"},
-            {"type": "text", "text": "Second message"}
+            {"type": "text", "text": "Second message"},
         ]
         human, md = render_user(content)
         assert human is True
@@ -205,7 +214,7 @@ class TestRenderUser:
         """Test list content with tool results"""
         content = [
             {"type": "text", "text": "Run command"},
-            {"type": "tool_result", "content": "Command output"}
+            {"type": "tool_result", "content": "Command output"},
         ]
         human, md = render_user(content)
         assert human is True
@@ -232,7 +241,7 @@ class TestRenderAsst:
         """Test list content with text blocks"""
         content = [
             {"type": "text", "text": "First response"},
-            {"type": "text", "text": "Second response"}
+            {"type": "text", "text": "Second response"},
         ]
         md = render_asst(content)
         assert "First response" in md
@@ -242,7 +251,7 @@ class TestRenderAsst:
         """Test list content with tool use"""
         content = [
             {"type": "text", "text": "Let me check that"},
-            {"type": "tool_use", "name": "Read", "input": {"file_path": "/test.py"}}
+            {"type": "tool_use", "name": "Read", "input": {"file_path": "/test.py"}},
         ]
         md = render_asst(content)
         assert "Let me check that" in md
@@ -254,7 +263,7 @@ class TestRenderAsst:
         content = [
             {"type": "text", "text": ""},
             {"type": "text", "text": "  "},
-            {"type": "text", "text": "Valid text"}
+            {"type": "text", "text": "Valid text"},
         ]
         md = render_asst(content)
         assert md == "Valid text"

@@ -2,22 +2,28 @@
 """Tests for config.py"""
 
 import json
-import pytest
 from pathlib import Path
-from unittest.mock import patch, mock_open
-import tempfile
-import os
+
+import pytest
 
 from obsidian_vault_sync.config import (
-    _get_config_path as get_config_path,
-    _create_default_config as create_default_config,
-    _load_config as load_config,
-    _parse_claude_projects as parse_claude_projects,
-    _validate_config as validate_config,
-    load_full_config,
     ConfigError,
-    DEFAULT_CONFIG,
-    CLAUDE_PROJECTS_TEMPLATE
+    load_full_config,
+)
+from obsidian_vault_sync.config import (
+    _create_default_config as create_default_config,
+)
+from obsidian_vault_sync.config import (
+    _get_config_path as get_config_path,
+)
+from obsidian_vault_sync.config import (
+    _load_config as load_config,
+)
+from obsidian_vault_sync.config import (
+    _parse_claude_projects as parse_claude_projects,
+)
+from obsidian_vault_sync.config import (
+    _validate_config as validate_config,
 )
 
 
@@ -79,7 +85,7 @@ class TestLoadConfig:
         config_data = {
             "vault_path": str(tmp_path / "vault"),
             "conversation_folder": "conversations",
-            "format_version": 4
+            "format_version": 4,
         }
         config_file.write_text(json.dumps(config_data))
 
@@ -129,7 +135,7 @@ class TestClaudeProjects:
 """
         projects_file.write_text(content)
 
-        paths, metadata = parse_claude_projects(vault)
+        paths, _metadata = parse_claude_projects(vault)
 
         assert len(paths) == 2
         assert str(Path.home() / ".claude" / "projects") in paths
@@ -149,7 +155,7 @@ class TestClaudeProjects:
 """
         projects_file.write_text(content)
 
-        paths, metadata = parse_claude_projects(vault)
+        _paths, metadata = parse_claude_projects(vault)
 
         assert len(metadata) == 2
 
@@ -255,7 +261,7 @@ class TestLoadFullConfig:
             "conversation_folder": "chats",
             "format_version": 4,
             "selective_mode": True,
-            "vault_tag": "#sync"
+            "vault_tag": "#sync",
         }
         config_file.write_text(json.dumps(config_data))
 

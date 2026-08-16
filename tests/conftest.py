@@ -4,9 +4,8 @@ Pytest configuration and fixtures for obsidian-vault-sync tests
 """
 
 import json
+
 import pytest
-from pathlib import Path
-from datetime import datetime, timezone
 
 
 @pytest.fixture
@@ -28,7 +27,7 @@ def sample_config(temp_vault):
         "format_version": 4,
         "selective_mode": False,
         "vault_tag": "#vault",
-        "copilot_dir": None
+        "copilot_dir": None,
     }
 
 
@@ -40,20 +39,20 @@ def sample_projects():
             "label": "Python Dev",
             "hub": "python-hub",
             "tag": "python",
-            "kw": ["python", "django", "flask", "pytest"]
+            "kw": ["python", "django", "flask", "pytest"],
         },
         {
             "label": "JavaScript",
             "hub": "js-hub",
             "tag": "javascript",
-            "kw": ["javascript", "react", "node", "npm"]
+            "kw": ["javascript", "react", "node", "npm"],
         },
         {
             "label": "DevOps",
             "hub": "devops-hub",
             "tag": "devops",
-            "kw": ["docker", "kubernetes", "aws", "terraform"]
-        }
+            "kw": ["docker", "kubernetes", "aws", "terraform"],
+        },
     ]
 
 
@@ -61,54 +60,47 @@ def sample_projects():
 def sample_claude_transcript():
     """Sample Claude transcript lines"""
     return [
-        json.dumps({
-            "type": "ai-title",
-            "aiTitle": "Python Testing Tutorial"
-        }),
-        json.dumps({
-            "type": "user",
-            "timestamp": "2024-01-15T10:00:00Z",
-            "cwd": "/home/user/project",
-            "message": {
-                "content": "How do I write tests in Python?"
+        json.dumps({"type": "ai-title", "aiTitle": "Python Testing Tutorial"}),
+        json.dumps(
+            {
+                "type": "user",
+                "timestamp": "2024-01-15T10:00:00Z",
+                "cwd": "/home/user/project",
+                "message": {"content": "How do I write tests in Python?"},
             }
-        }),
-        json.dumps({
-            "type": "assistant",
-            "message": {
-                "content": [
-                    {
-                        "type": "text",
-                        "text": "I'll help you write tests in Python using pytest."
-                    }
-                ]
-            }
-        }),
-        json.dumps({
-            "type": "user",
-            "message": {
-                "content": "Can you show me an example?"
-            }
-        }),
-        json.dumps({
-            "type": "assistant",
-            "message": {
-                "content": [
-                    {
-                        "type": "text",
-                        "text": "Here's a basic example:"
-                    },
-                    {
-                        "type": "tool_use",
-                        "name": "Write",
-                        "input": {
-                            "file_path": "/test_example.py",
-                            "content": "def test_addition():\n    assert 1 + 1 == 2"
+        ),
+        json.dumps(
+            {
+                "type": "assistant",
+                "message": {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "I'll help you write tests in Python using pytest.",
                         }
-                    }
-                ]
+                    ]
+                },
             }
-        })
+        ),
+        json.dumps({"type": "user", "message": {"content": "Can you show me an example?"}}),
+        json.dumps(
+            {
+                "type": "assistant",
+                "message": {
+                    "content": [
+                        {"type": "text", "text": "Here's a basic example:"},
+                        {
+                            "type": "tool_use",
+                            "name": "Write",
+                            "input": {
+                                "file_path": "/test_example.py",
+                                "content": "def test_addition():\n    assert 1 + 1 == 2",
+                            },
+                        },
+                    ]
+                },
+            }
+        ),
     ]
 
 
@@ -120,24 +112,18 @@ def sample_copilot_chat():
         "title": "JavaScript Help",
         "requests": [
             {
-                "message": {
-                    "text": "How do I use async/await in JavaScript?"
-                },
+                "message": {"text": "How do I use async/await in JavaScript?"},
                 "timestamp": 1705318200000,
-                "response": {
-                    "value": "Async/await is syntactic sugar for Promises..."
-                }
+                "response": {"value": "Async/await is syntactic sugar for Promises..."},
             },
             {
-                "message": {
-                    "text": "Can you show an example?"
-                },
+                "message": {"text": "Can you show an example?"},
                 "timestamp": 1705318260000,
                 "response": {
                     "value": "Here's an example:\n\nasync function fetchData() {\n  const response = await fetch(url);\n  return response.json();\n}"
-                }
-            }
-        ]
+                },
+            },
+        ],
     }
 
 
@@ -151,15 +137,15 @@ def sample_manifest():
             "out": "/vault/claude-chats/2024-01/2024-01-15 - Test Session.md",
             "date": "2024-01-15",
             "project": "Python Dev",
-            "hub": "python-hub"
+            "hub": "python-hub",
         },
         "session-002": {
             "mtime": 1705404600.0,
             "out": "/vault/claude-chats/2024-01/2024-01-16 - Another Session.md",
             "date": "2024-01-16",
             "project": "JavaScript",
-            "hub": "js-hub"
-        }
+            "hub": "js-hub",
+        },
     }
 
 
@@ -205,6 +191,7 @@ def mock_copilot_file(tmp_path, sample_copilot_chat):
 def app_config(tmp_path):
     """Create a test AppConfig instance"""
     from pathlib import Path
+
     from obsidian_vault_sync.config import AppConfig
 
     return AppConfig(
@@ -212,10 +199,25 @@ def app_config(tmp_path):
         conv_dir=Path(tmp_path / "vault" / "conversations"),
         manifest_path=Path(tmp_path / "vault" / ".sync" / "manifest.json"),
         projects=[
-            {"label": "Python", "hub": "python-hub", "tag": "python", "kw": ["python", "django", "flask"]},
-            {"label": "JavaScript", "hub": "js-hub", "tag": "js", "kw": ["javascript", "react", "node"]},
-            {"label": "Data", "hub": "data-hub", "tag": "data", "kw": ["pandas", "numpy", "sql"]}
-        ]
+            {
+                "label": "Python",
+                "hub": "python-hub",
+                "tag": "python",
+                "kw": ["python", "django", "flask"],
+            },
+            {
+                "label": "JavaScript",
+                "hub": "js-hub",
+                "tag": "js",
+                "kw": ["javascript", "react", "node"],
+            },
+            {
+                "label": "Data",
+                "hub": "data-hub",
+                "tag": "data",
+                "kw": ["pandas", "numpy", "sql"],
+            },
+        ],
     )
 
 

@@ -14,7 +14,7 @@ import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-
+from typing import Any
 
 # Default configuration template
 DEFAULT_CONFIG = {
@@ -23,7 +23,7 @@ DEFAULT_CONFIG = {
     "format_version": 4,
     "selective_mode": False,
     "vault_tag": "#vault",
-    "copilot_dir": None
+    "copilot_dir": None,
 }
 
 # Default CLAUDE_PROJECTS.md template
@@ -63,8 +63,8 @@ class ConfigError(Exception):
 
 @dataclass
 class AppConfig:
-    """Application configuration holder.
-    """
+    """Application configuration holder."""
+
     # Core paths
     vault_path_resolved: Path
     conv_dir: Path
@@ -72,8 +72,8 @@ class AppConfig:
 
     # Claude project settings
     claude_project_paths: list[str] = field(default_factory=list)
-    project_metadata: list[dict[str, any]] = field(default_factory=list)
-    projects: list[dict[str, any]] = field(default_factory=list)
+    project_metadata: list[dict[str, Any]] = field(default_factory=list)
+    projects: list[dict[str, Any]] = field(default_factory=list)
 
     # Configuration settings
     vault_path: str = ""
@@ -84,7 +84,7 @@ class AppConfig:
     copilot_dir: str | None = None
 
     # Miscellaneous project
-    misc_project: dict[str, any] = field(
+    misc_project: dict[str, Any] = field(
         default_factory=lambda: {"label": "Misc", "hub": None, "tag": "misc", "kw": []}
     )
 
@@ -107,19 +107,22 @@ def _create_default_config() -> Path:
         return config_path
 
     # Create config with defaults
-    config_path.write_text(json.dumps(DEFAULT_CONFIG, indent=2), encoding='utf-8')
+    config_path.write_text(json.dumps(DEFAULT_CONFIG, indent=2), encoding="utf-8")
 
     print("=" * 70, file=sys.stderr)
     print("CONFIGURATION FILE CREATED", file=sys.stderr)
     print("=" * 70, file=sys.stderr)
-    print(f"\nA default configuration file has been created at:", file=sys.stderr)
+    print("\nA default configuration file has been created at:", file=sys.stderr)
     print(f"  {config_path}", file=sys.stderr)
-    print(f"\n⚠️  IMPORTANT: Please edit this file to set your vault path!", file=sys.stderr)
-    print(f"\nCurrent vault path is set to:", file=sys.stderr)
+    print("\n⚠️  IMPORTANT: Please edit this file to set your vault path!", file=sys.stderr)
+    print("\nCurrent vault path is set to:", file=sys.stderr)
     print(f"  {DEFAULT_CONFIG['vault_path']}", file=sys.stderr)
-    print(f"\nIf this is incorrect, update the 'vault_path' field in the config file.", file=sys.stderr)
+    print(
+        "\nIf this is incorrect, update the 'vault_path' field in the config file.",
+        file=sys.stderr,
+    )
     print("=" * 70, file=sys.stderr)
-    print("", file=sys.stderr)
+    print(file=sys.stderr)
 
     return config_path
 
@@ -129,20 +132,20 @@ def _load_config() -> dict:
     config_path = _create_default_config()
 
     try:
-        config = json.loads(config_path.read_text(encoding='utf-8'))
+        config = json.loads(config_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
         raise ConfigError(
             f"Invalid JSON in config file {config_path}: {e}\n"
             f"Please fix the syntax or delete the file to regenerate it."
-        )
+        ) from e
     except Exception as e:
-        raise ConfigError(f"Failed to read config file {config_path}: {e}")
+        raise ConfigError(f"Failed to read config file {config_path}: {e}") from e
 
     # Validate required fields
     if "vault_path" not in config:
         raise ConfigError(
             f"Missing 'vault_path' in config file {config_path}\n"
-            f"Please add: \"vault_path\": \"/path/to/your/vault\""
+            f'Please add: "vault_path": "/path/to/your/vault"'
         )
 
     return config
@@ -164,14 +167,17 @@ def _create_claude_projects_file(vault_path: Path) -> Path:
     projects_file.parent.mkdir(parents=True, exist_ok=True)
 
     # Write template
-    projects_file.write_text(CLAUDE_PROJECTS_TEMPLATE, encoding='utf-8')
+    projects_file.write_text(CLAUDE_PROJECTS_TEMPLATE, encoding="utf-8")
 
-    print(f"\nCreated CLAUDE_PROJECTS.md at:", file=sys.stderr)
+    print("\nCreated CLAUDE_PROJECTS.md at:", file=sys.stderr)
     print(f"  {projects_file}", file=sys.stderr)
-    print(f"\nYou can edit this file to add or remove Claude project directories.", file=sys.stderr)
-    print(f"Use checkboxes to enable/disable projects:\n", file=sys.stderr)
-    print(f"  - [x] ~/.claude/projects/  (enabled)", file=sys.stderr)
-    print(f"  - [ ] ~/other/path/        (disabled)\n", file=sys.stderr)
+    print(
+        "\nYou can edit this file to add or remove Claude project directories.",
+        file=sys.stderr,
+    )
+    print("Use checkboxes to enable/disable projects:\n", file=sys.stderr)
+    print("  - [x] ~/.claude/projects/  (enabled)", file=sys.stderr)
+    print("  - [ ] ~/other/path/        (disabled)\n", file=sys.stderr)
 
     return projects_file
 
@@ -195,9 +201,9 @@ def _parse_claude_projects(vault_path: Path) -> tuple:
     projects_file = _create_claude_projects_file(vault_path)
 
     try:
-        content = projects_file.read_text(encoding='utf-8')
+        content = projects_file.read_text(encoding="utf-8")
     except Exception as e:
-        raise ConfigError(f"Failed to read {projects_file}: {e}")
+        raise ConfigError(f"Failed to read {projects_file}: {e}") from e
 
     enabled_projects = []
     project_metadata = []
@@ -206,11 +212,11 @@ def _parse_claude_projects(vault_path: Path) -> tuple:
 
     # Match markdown checkbox items: - [x] path | optional metadata
     # Pattern: optional whitespace, dash, [x] or [X], path, optional pipe and metadata
-    pattern = r'^\s*-\s*\[([xX])\]\s+([^\|#]+?)(?:\s*\|\s*(.+?))?(?:\s+#.*)?$'
+    pattern = r"^\s*-\s*\[([xX])\]\s+([^\|#]+?)(?:\s*\|\s*(.+?))?(?:\s+#.*)?$"
 
-    for line in content.split('\n'):
+    for line in content.split("\n"):
         # Handle frontmatter (--- ... ---)
-        if line.strip() == '---':
+        if line.strip() == "---":
             if not in_frontmatter and not in_code_block:
                 in_frontmatter = True
                 continue
@@ -219,7 +225,7 @@ def _parse_claude_projects(vault_path: Path) -> tuple:
                 continue
 
         # Handle code blocks (``` ... ```)
-        if line.strip().startswith('```'):
+        if line.strip().startswith("```"):
             in_code_block = not in_code_block
             continue
 
@@ -229,7 +235,7 @@ def _parse_claude_projects(vault_path: Path) -> tuple:
 
         match = re.match(pattern, line)
         if match:
-            checked = match.group(1).lower() == 'x'
+            checked = match.group(1).lower() == "x"
             path_str = match.group(2).strip()
             metadata_str = match.group(3)
 
@@ -240,34 +246,40 @@ def _parse_claude_projects(vault_path: Path) -> tuple:
                 enabled_projects.append(path_abs)
 
                 # Parse inline metadata if present
-                metadata = {'path': path_abs}
+                metadata: dict[str, Any] = {"path": path_abs}
                 if metadata_str:
                     # Parse pipe-separated key: value pairs
-                    parts = [p.strip() for p in metadata_str.split('|')]
+                    parts = [p.strip() for p in metadata_str.split("|")]
                     for part in parts:
-                        if ':' in part:
-                            key, value = part.split(':', 1)
+                        if ":" in part:
+                            key, value = part.split(":", 1)
                             key = key.strip()
                             value = value.strip()
 
                             # Handle keywords as a list
-                            if key == 'kw':
-                                metadata[key] = [k.strip() for k in value.split(',')]
+                            if key == "kw":
+                                metadata[key] = [k.strip() for k in value.split(",")]
                             else:
                                 metadata[key] = value
 
                 project_metadata.append(metadata)
 
     if not enabled_projects:
-        print("\n⚠️  Warning: No enabled projects found in {projects_file}", file=sys.stderr)
-        print("Please edit the file and check (use [x]) the projects you want to sync.\n", file=sys.stderr)
+        print(
+            f"\n⚠️  Warning: No enabled projects found in {projects_file}",
+            file=sys.stderr,
+        )
+        print(
+            "Please edit the file and check (use [x]) the projects you want to sync.\n",
+            file=sys.stderr,
+        )
 
     return enabled_projects, project_metadata
 
 
 def _validate_config(config: dict) -> None:
     """Validate configuration and raise ConfigError if invalid."""
-    vault_path = Path(config['vault_path']).expanduser()
+    vault_path = Path(config["vault_path"]).expanduser()
 
     # Check if vault path exists
     if not vault_path.exists():
@@ -284,10 +296,7 @@ def _validate_config(config: dict) -> None:
 
     # Check if vault is writable
     if not os.access(vault_path, os.W_OK):
-        raise ConfigError(
-            f"Vault path is not writable: {vault_path}\n"
-            f"Please check permissions."
-        )
+        raise ConfigError(f"Vault path is not writable: {vault_path}\nPlease check permissions.")
 
 
 # Global APP_CONFIG instance (initialized on first access)
@@ -319,7 +328,7 @@ def load_full_config() -> AppConfig:
     config = _load_config()
 
     # Expand vault path
-    vault_path = Path(config['vault_path']).expanduser()
+    vault_path = Path(config["vault_path"]).expanduser()
 
     # Validate
     _validate_config(config)
@@ -337,20 +346,22 @@ def load_full_config() -> AppConfig:
 
     # Add legacy projects from config file if not already present
     # Match by path if possible, otherwise just include them
-    if 'projects' in config:
-        for legacy_proj in config['projects']:
+    if "projects" in config:
+        for legacy_proj in config["projects"]:
             # Legacy projects don't have a path, so just add them with default fields
             # These can be used as fallbacks or defaults
-            merged_projects.append({
-                'label': legacy_proj.get('label'),
-                'hub': legacy_proj.get('hub'),
-                'tag': legacy_proj.get('tag'),
-                'kw': legacy_proj.get('kw', []),
-                'path': None  # Legacy project without path
-            })
+            merged_projects.append(
+                {
+                    "label": legacy_proj.get("label"),
+                    "hub": legacy_proj.get("hub"),
+                    "tag": legacy_proj.get("tag"),
+                    "kw": legacy_proj.get("kw", []),
+                    "path": None,  # Legacy project without path
+                }
+            )
 
     # Build conversation directory and manifest path
-    conv_dir = vault_path / config.get('conversation_folder', 'claude-chats')
+    conv_dir = vault_path / config.get("conversation_folder", "claude-chats")
     manifest_path = vault_path / ".sync" / "manifest.json"
 
     # Create and return AppConfig instance
@@ -361,14 +372,13 @@ def load_full_config() -> AppConfig:
         claude_project_paths=claude_project_paths,
         project_metadata=project_metadata,
         projects=merged_projects,
-        vault_path=config['vault_path'],
-        conversation_folder=config.get('conversation_folder', 'claude-chats'),
-        format_version=config.get('format_version', 4),
-        selective_mode=config.get('selective_mode', False),
-        vault_tag=config.get('vault_tag', '#vault'),
-        copilot_dir=config.get('copilot_dir'),
+        vault_path=config["vault_path"],
+        conversation_folder=config.get("conversation_folder", "claude-chats"),
+        format_version=config.get("format_version", 4),
+        selective_mode=config.get("selective_mode", False),
+        vault_tag=config.get("vault_tag", "#vault"),
+        copilot_dir=config.get("copilot_dir"),
     )
-
 
 
 def load_configuration() -> AppConfig:
@@ -381,7 +391,10 @@ def load_configuration() -> AppConfig:
 
         if not config.claude_project_paths:
             print("\n⚠️  Warning: No Claude project paths configured.", file=sys.stderr)
-            print(f"Please edit {APP_CONFIG.vault_path_resolved / 'claude-chats' / 'CLAUDE_PROJECTS.md'}", file=sys.stderr)
+            print(
+                f"Please edit {config.vault_path_resolved / 'claude-chats' / 'CLAUDE_PROJECTS.md'}",
+                file=sys.stderr,
+            )
             print("and enable at least one project with [x] checkbox.\n", file=sys.stderr)
 
         return config
@@ -391,11 +404,10 @@ def load_configuration() -> AppConfig:
         sys.exit(1)
 
 
-
 APP_CONFIG: AppConfig = load_configuration()
 
 
-# python  src/obsidian_vault_sync/config.py 
+# python  src/obsidian_vault_sync/config.py
 
 if __name__ == "__main__":
     """Test configuration loading."""
@@ -412,21 +424,25 @@ if __name__ == "__main__":
         print(f"\nProject metadata from CLAUDE_PROJECTS.md ({len(config.project_metadata)}):")
         for proj in config.project_metadata:
             meta_parts = [f"path={proj['path']}"]
-            if 'label' in proj:
+            if "label" in proj:
                 meta_parts.append(f"label={proj['label']}")
-            if 'hub' in proj:
+            if "hub" in proj:
                 meta_parts.append(f"hub={proj['hub']}")
-            if 'tag' in proj:
+            if "tag" in proj:
                 meta_parts.append(f"tag={proj['tag']}")
-            if 'kw' in proj:
+            if "kw" in proj:
                 meta_parts.append(f"kw={','.join(proj['kw'])}")
             print(f"  - {' | '.join(meta_parts)}")
         print(f"\nAll projects (merged) ({len(config.projects)}):")
         for proj in config.projects:
-            if proj.get('path'):
-                print(f"  - {proj.get('label', 'Unlabeled')} ({proj.get('tag', 'no-tag')}) @ {proj['path']}")
+            if proj.get("path"):
+                print(
+                    f"  - {proj.get('label', 'Unlabeled')} ({proj.get('tag', 'no-tag')}) @ {proj['path']}"
+                )
             else:
-                print(f"  - {proj.get('label', 'Unlabeled')} ({proj.get('tag', 'no-tag')}) [legacy]")
+                print(
+                    f"  - {proj.get('label', 'Unlabeled')} ({proj.get('tag', 'no-tag')}) [legacy]"
+                )
     except ConfigError as e:
         print(f"✗ Configuration error:\n{e}", file=sys.stderr)
         sys.exit(1)

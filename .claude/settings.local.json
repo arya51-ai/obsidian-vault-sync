@@ -21,7 +21,10 @@
       "Bash(python:*)",
       "Bash(obsidian-vault-sync:*)",
       "Bash(PYTHONPATH=src python3:*)",
-      "Bash(uv run pytest:*)"
+      "Bash(uv run pytest:*)",
+      "Bash(.venv/bin/python -m pytest -q)",
+      "Bash(uv run ruff check:*)",
+      "Bash(uv run ruff format:*)"
     ],
     "deny": [],
     "ask": []

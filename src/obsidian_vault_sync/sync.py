@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Obsidian Vault Sync - Convert Claude (and Copilot) sessions to Obsidian notes
 
@@ -35,19 +34,18 @@ Output structure:
 """
 __version__ = "3.0.0"
 
-import argparse, json, os, re, sys, glob
+import argparse
+import glob
+import json
+import os
+import re
+import sys
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-try:
-    from obsidian_vault_sync.config import AppConfig, ConfigError, get_app_config
-except ImportError:
-    print("Error: config module not found. Please ensure package is installed properly.", file=sys.stderr)
-    sys.exit(1)
+from obsidian_vault_sync.config import APP_CONFIG
 
-# Global configuration (loaded lazily via get_app_config())
-APP_CONFIG: AppConfig | None = None
 
 def _classify(title, body):
     """Classify conversation by keyword match (title 3x weight, body 1x)."""
@@ -426,29 +424,10 @@ def _build_index(manifest):
             L.append(f'- [[{stem}]]')
     (APP_CONFIG.conv_dir / "_Index.md").write_text("\n".join(L), encoding='utf-8')
 
-# ---------- configuration loading ----------------------------------------------
-
-def load_configuration():
-    """Load configuration from config files and set global APP_CONFIG."""
-    global APP_CONFIG
-
-    try:
-        APP_CONFIG = get_app_config()
-    except ConfigError as e:
-        print(f"\n✗ Configuration error:\n{e}\n", file=sys.stderr)
-        sys.exit(1)
-
-    # Validate that we have project paths
-    if not APP_CONFIG.claude_project_paths:
-        print("\n⚠️  Warning: No Claude project paths configured.", file=sys.stderr)
-        print(f"Please edit {APP_CONFIG.vault_path_resolved / 'claude-chats' / 'CLAUDE_PROJECTS.md'}", file=sys.stderr)
-        print("and enable at least one project with [x] checkbox.\n", file=sys.stderr)
 
 # ---------- main ------------------------------------------------------------
 
 def main():
-    # Load configuration first
-    load_configuration()
 
     APP_CONFIG.conv_dir.mkdir(parents=True, exist_ok=True)
     _ensure_home()
@@ -526,6 +505,8 @@ def main():
     if APP_CONFIG.copilot_dir:
         print(f"Copilot: {cop_new} new/updated")
     print(f"Total notes: {total}")
+
+# uv run src/obsidian_vault_sync/sync.py
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(

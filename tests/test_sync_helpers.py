@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Tests for sync.py helper functions"""
 
 import json

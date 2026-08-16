@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Configuration management for Obsidian Vault Sync
 
@@ -65,9 +64,6 @@ class ConfigError(Exception):
 @dataclass
 class AppConfig:
     """Application configuration holder.
-
-    This dataclass replaces the global configuration variables and provides
-    a clean, typed interface for accessing application settings.
     """
     # Core paths
     vault_path_resolved: Path
@@ -298,7 +294,7 @@ def _validate_config(config: dict) -> None:
 _APP_CONFIG: AppConfig | None = None
 
 
-def get_app_config() -> AppConfig:
+def _get_app_config() -> AppConfig:
     """
     Get the global APP_CONFIG instance.
 
@@ -372,6 +368,32 @@ def load_full_config() -> AppConfig:
         vault_tag=config.get('vault_tag', '#vault'),
         copilot_dir=config.get('copilot_dir'),
     )
+
+
+
+def load_configuration() -> AppConfig:
+    """Load configuration from config files and set global APP_CONFIG."""
+
+    try:
+        config = _get_app_config()
+
+        # Validate that we have project paths
+
+        if not config.claude_project_paths:
+            print("\n⚠️  Warning: No Claude project paths configured.", file=sys.stderr)
+            print(f"Please edit {APP_CONFIG.vault_path_resolved / 'claude-chats' / 'CLAUDE_PROJECTS.md'}", file=sys.stderr)
+            print("and enable at least one project with [x] checkbox.\n", file=sys.stderr)
+
+        return config
+
+    except ConfigError as e:
+        print(f"\n✗ Configuration error:\n{e}\n", file=sys.stderr)
+        sys.exit(1)
+
+
+
+APP_CONFIG: AppConfig = load_configuration()
+
 
 # python  src/obsidian_vault_sync/config.py 
 

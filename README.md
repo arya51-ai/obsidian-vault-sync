@@ -101,9 +101,13 @@ The interactive setup will prompt you for:
 
 Press Enter to accept the default value shown in brackets.
 
+The default vault path is OS-specific:
+- **macOS/Linux**: `~/Documents/obsidian/my-notes`
+- **Windows**: `~/OneDrive/Documents/obsidian/my-notes` (if OneDrive exists), otherwise `~/Documents/obsidian/my-notes`
+
 **Example:**
 ```
-vault_path [/Users/you/Documents/obsidian/project-notes]: /Users/you/MyVault
+vault_path [/Users/you/Documents/obsidian/my-notes]: /Users/you/MyVault
 conversation_folder [claude-chats]:
 ```
 
@@ -114,8 +118,8 @@ This creates two configuration files:
 **`~/.obsidian_vault_sync.conf`** - Global settings
 ```json
 {
-  "vault_path": "/Users/you/Documents/obsidian/project-notes",
-  "conversation_folder": "claude-chats",
+  "vault_path": "<selected vault path>",
+  "conversation_folder": "<selected folder>",
   "format_version": 4,
   "selective_mode": false,
   "vault_tag": "#vault",

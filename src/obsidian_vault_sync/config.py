@@ -10,15 +10,36 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+
+def _get_default_vault_path() -> str:
+    """Get the default vault path based on the operating system."""
+    system = platform.system()
+    home = Path.home()
+
+    if system == "Windows":
+        # Windows: Use OneDrive Documents if available, otherwise regular Documents
+        onedrive_docs = home / "OneDrive" / "Documents" / "obsidian" / "my-notes"
+        regular_docs = home / "Documents" / "obsidian" / "my-notes"
+        # Prefer OneDrive if it exists, otherwise use regular Documents
+        default_path = onedrive_docs if (home / "OneDrive").exists() else regular_docs
+    elif system == "Darwin":  # macOS
+        default_path = home / "Documents" / "obsidian" / "my-notes"
+    else:  # Linux and others
+        default_path = home / "Documents" / "obsidian" / "my-notes"
+
+    return str(default_path)
+
+
 # Default configuration template
 DEFAULT_CONFIG = {
-    "vault_path": str(Path.home() / "Documents" / "obsidian" / "my-notes"),
+    "vault_path": _get_default_vault_path(),
     "conversation_folder": "claude-chats",
     "format_version": 4,
     "selective_mode": False,

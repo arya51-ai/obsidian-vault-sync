@@ -33,8 +33,6 @@ Output structure:
         └── manifest.json (incremental tracking)
 """
 
-__version__ = "3.0.0"
-
 import argparse
 import glob
 import json
@@ -45,6 +43,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+from obsidian_vault_sync import __version__
 from obsidian_vault_sync.config import APP_CONFIG
 
 

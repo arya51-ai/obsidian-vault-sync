@@ -1,6 +1,6 @@
 [project]
 name = "obsidian-vault-sync"
-version = "3.0.0"
+version = "0.2.0"
 description = "Sync Claude (and Copilot) sessions to Obsidian notes"
 readme = "README.md"
 requires-python = ">=3.9"

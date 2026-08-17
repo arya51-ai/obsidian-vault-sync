@@ -179,11 +179,42 @@ uv pip install -e .
 pytest tests/test_sync_core.py::test_classify -v
 ```
 
+### Versioning
+
+This project uses **single-source versioning**. The version number is defined in one place:
+
+- **Source of truth:** `pyproject.toml` (the `version` field)
+
+The version is automatically propagated to:
+- `obsidian_vault_sync.__version__` (read via `importlib.metadata`)
+- `claude-obsidian-sync --version` CLI output
+
+**To update the version:**
+
+1. Edit `pyproject.toml` and change the `version` field
+2. Run `uv sync` to rebuild the package
+3. Verify with: `claude-obsidian-sync --version`
+
+**For releases:**
+
+When creating a release, tag it to match the version:
+```bash
+# After updating version in pyproject.toml
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+**Version numbering:**
+- Follow [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
+- MAJOR: Breaking changes
+- MINOR: New features (backward compatible)
+- PATCH: Bug fixes (backward compatible)
+
 ### Building for distribution
 
 ```bash
 # Build wheel and source distribution
-uv build --no-create-gitignore
+rm -rf dist && uv build --no-create-gitignore
 
 # This creates:
 # - dist/obsidian_vault_sync-*.whl (wheel package)
@@ -192,8 +223,7 @@ uv build --no-create-gitignore
 # Install the built wheel locally to test
 uv pip install dist/obsidian_vault_sync-*.whl
 
-# Clean build artifacts
-rm -rf dist/ build/ *.egg-info
+
 ```
 
 Note: The `--no-create-gitignore` flag prevents `uv build` from creating a `.gitignore` file in the `dist/` folder, which is important for PyPI publishing workflows.

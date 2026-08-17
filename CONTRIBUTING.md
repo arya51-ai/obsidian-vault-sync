@@ -179,6 +179,25 @@ uv pip install -e .
 pytest tests/test_sync_core.py::test_classify -v
 ```
 
+### Building for distribution
+
+```bash
+# Build wheel and source distribution
+uv build --no-create-gitignore
+
+# This creates:
+# - dist/obsidian_vault_sync-*.whl (wheel package)
+# - dist/obsidian_vault_sync-*.tar.gz (source distribution)
+
+# Install the built wheel locally to test
+uv pip install dist/obsidian_vault_sync-*.whl
+
+# Clean build artifacts
+rm -rf dist/ build/ *.egg-info
+```
+
+Note: The `--no-create-gitignore` flag prevents `uv build` from creating a `.gitignore` file in the `dist/` folder, which is important for PyPI publishing workflows.
+
 ## Questions?
 
 Open an issue or start a discussion. We're happy to help!

@@ -56,6 +56,18 @@ This means:
 
 ### 1. Install
 
+**Option A: Install directly from GitHub (recommended)**
+
+```bash
+# Using pip
+pip install git+https://github.com/arya51-ai/obsidian-vault-sync.git
+
+# Or using uv
+uv pip install git+https://github.com/arya51-ai/obsidian-vault-sync.git
+```
+
+**Option B: Clone and install from source**
+
 ```bash
 # Clone the repository
 git clone https://github.com/arya51-ai/obsidian-vault-sync.git

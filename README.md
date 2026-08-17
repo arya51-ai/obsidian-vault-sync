@@ -82,7 +82,9 @@ uv pip install -e .
 pip install -e .
 ```
 
-### 2. First run (auto-configuration)
+### 2. First run (interactive setup)
+
+On first run, the app will guide you through an interactive setup (similar to cookiecutter):
 
 ```bash
 obsidian-vault-sync
@@ -93,9 +95,23 @@ Or run the module directly:
 python -m obsidian_vault_sync.sync
 ```
 
-On first run, the script automatically creates two configuration files:
+The interactive setup will prompt you for:
+- **vault_path** - The location of your Obsidian vault (validates that .obsidian folder exists)
+- **conversation_folder** - Where to store synced conversations (default: `claude-chats`)
 
-**`~/.obsidian_vault_sync.conf`** - Global settings (auto-created)
+Press Enter to accept the default value shown in brackets.
+
+**Example:**
+```
+vault_path [/Users/you/Documents/obsidian/project-notes]: /Users/you/MyVault
+conversation_folder [claude-chats]:
+```
+
+If validation fails, the app will exit with an error message. If everything checks out, the configuration is saved silently.
+
+This creates two configuration files:
+
+**`~/.obsidian_vault_sync.conf`** - Global settings
 ```json
 {
   "vault_path": "/Users/you/Documents/obsidian/project-notes",
@@ -120,21 +136,15 @@ Add more paths below:
 - [ ] ~/other/project/.claude/config/
 ```
 
-### 3. Configure your vault path
+**Re-run interactive setup:**
 
-After first run, check the warning message and edit `~/.obsidian_vault_sync.conf` to set your vault path:
+To reconfigure after initial setup, use the `--init` flag:
 
 ```bash
-# macOS/Linux
-nano ~/.obsidian_vault_sync.conf
-
-# Or open in your editor
-code ~/.obsidian_vault_sync.conf
+obsidian-vault-sync --init
 ```
 
-Update the `vault_path` to point to your Obsidian vault.
-
-### 4. Enable your Claude projects
+### 3. Enable your Claude projects
 
 Edit `CLAUDE_PROJECTS.md` (created in your vault under `claude-chats/`):
 
@@ -169,11 +179,18 @@ All attributes are optional. Use pipe (`|`) to separate the path from metadata, 
 
 The script will automatically discover and sync all projects in each enabled base path. Each project's conversations will be organized into separate subdirectories under `Conversations/`, and memory folders will be symlinked separately under `Memory/`.
 
-### 5. Run sync
+### 4. Run sync
 
 ```bash
-python3 sync.py
+obsidian-vault-sync
 ```
+
+Or run the module directly:
+```bash
+python -m obsidian_vault_sync.sync
+```
+
+**Example output:**
 
 ```
 Processing project: -Users-dad-src (87 sessions)
@@ -189,8 +206,8 @@ Total notes: 89
 
 Check the version:
 ```bash
-python3 sync.py --version
-# sync.py 3.0.0
+obsidian-vault-sync --version
+# obsidian-vault-sync 3.0.0
 ```
 
 Open your vault in Obsidian — `Home.md` is the entry point, `Conversations/_Index.md` is the full searchable index, `Memory/` contains live Claude memory for each project.
@@ -212,8 +229,7 @@ cat > ~/Library/LaunchAgents/com.obsidian.vault-sync.plist << 'EOF'
     <string>com.obsidian.vault-sync</string>
     <key>ProgramArguments</key>
     <array>
-        <string>python3</string>
-        <string>/path/to/obsidian-vault-sync/sync.py</string>
+        <string>/path/to/venv/bin/obsidian-vault-sync</string>
     </array>
     <key>StartInterval</key>
     <integer>1800</integer>
@@ -372,11 +388,11 @@ Bump `format_version` by 1 to force a complete rebuild of all notes.
 
 ### Tune keyword weights
 
-If you want to customize how projects are classified, edit `sync.py` in the `classify()` function:
+If you want to customize how projects are classified, edit the `_classify()` function in `src/obsidian_vault_sync/sync.py`:
 
 ```python
-# In classify() (sync.py:72)
-score = sum((5 if k in tl else 0) + (2 if k in bl else 0) for k in proj["kw"])
+# In _classify() (sync.py:51)
+score = sum((3 if k in tl else 0) + (1 if k in bl else 0) for k in proj["kw"])
 #            ^ title weight          ^ body weight
 ```
 

@@ -25,6 +25,10 @@ from obsidian_vault_sync.config import (
 from obsidian_vault_sync.config import (
     _validate_config as validate_config,
 )
+from obsidian_vault_sync.config import (
+    _is_valid_obsidian_vault as is_valid_obsidian_vault,
+)
+from obsidian_vault_sync.config import init_config
 
 
 class TestConfigPath:
@@ -282,3 +286,74 @@ class TestLoadFullConfig:
         assert len(config.claude_project_paths) >= 1
         assert len(config.project_metadata) >= 0
         assert len(config.projects) >= 0
+
+
+class TestVaultValidation:
+    """Test Obsidian vault validation"""
+
+    def test_is_valid_obsidian_vault_true(self, tmp_path):
+        """Test that a directory with .obsidian folder is valid"""
+        vault = tmp_path / "vault"
+        vault.mkdir()
+        (vault / ".obsidian").mkdir()
+
+        assert is_valid_obsidian_vault(vault) is True
+
+    def test_is_valid_obsidian_vault_missing_obsidian(self, tmp_path):
+        """Test that a directory without .obsidian folder is invalid"""
+        vault = tmp_path / "vault"
+        vault.mkdir()
+
+        assert is_valid_obsidian_vault(vault) is False
+
+    def test_is_valid_obsidian_vault_not_directory(self, tmp_path):
+        """Test that a file is not a valid vault"""
+        file_path = tmp_path / "file.txt"
+        file_path.write_text("content")
+
+        assert is_valid_obsidian_vault(file_path) is False
+
+    def test_is_valid_obsidian_vault_does_not_exist(self, tmp_path):
+        """Test that nonexistent path is not valid"""
+        assert is_valid_obsidian_vault(tmp_path / "nonexistent") is False
+
+
+class TestInteractiveInit:
+    """Test interactive configuration initialization"""
+
+    def test_init_config_exits_if_exists(self, tmp_path, monkeypatch, capsys):
+        """Test that init_config exits if config already exists (without force)"""
+        config_file = tmp_path / ".obsidian_vault_sync.conf"
+        config_file.write_text(json.dumps({"vault_path": "/some/path"}))
+
+        monkeypatch.setattr("obsidian_vault_sync.config._get_config_path", lambda: config_file)
+
+        with pytest.raises(SystemExit) as exc_info:
+            init_config(force=False)
+
+        assert exc_info.value.code == 1
+        captured = capsys.readouterr()
+        assert "Configuration already exists" in captured.out
+
+    def test_create_default_config_interactive_mode(self, tmp_path, monkeypatch):
+        """Test that interactive mode can be triggered"""
+        config_file = tmp_path / ".obsidian_vault_sync.conf"
+        vault = tmp_path / "vault"
+        vault.mkdir()
+        (vault / ".obsidian").mkdir()
+
+        monkeypatch.setattr("obsidian_vault_sync.config._get_config_path", lambda: config_file)
+
+        # Mock user input: vault path (accept default), conversation folder (accept default), confirm save
+        inputs = iter([str(vault), "", "y"])
+        monkeypatch.setattr("builtins.input", lambda _: next(inputs))
+
+        result = create_default_config(interactive=True)
+
+        assert result == config_file
+        assert config_file.exists()
+
+        # Verify content
+        config = json.loads(config_file.read_text())
+        assert config["vault_path"] == str(vault)
+        assert "conversation_folder" in config

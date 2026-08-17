@@ -419,7 +419,7 @@ def _convert_copilot(path, manifest, conv_dir):
         if out == "" or Path(out).exists():
             return None
 
-    _raw_sid, title, turns, first_ts = _parse_copilot_file(path)
+    _, title, turns, first_ts = _parse_copilot_file(path)
     if not turns:
         manifest[sid] = {"mtime": mtime, "out": ""}
         return None
@@ -494,7 +494,7 @@ def _ensure_home():
         "- \U0001f4ac [[Conversations/_Index|Conversations index]] - every session\n\n"
         "Each conversation links to its project's Memory note.\n\n"
         "## Refresh\n\n"
-        "```sh\npython3 sync.py\n```\n",
+        "```sh\nobsidian-vault-sync\n```\n",
         encoding="utf-8",
     )
 
@@ -548,7 +548,19 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--version", "-v", action="version", version=f"%(prog)s {__version__}")
-    parser.parse_args()
+    parser.add_argument(
+        "--init",
+        action="store_true",
+        help="Run interactive configuration setup (will overwrite existing config)",
+    )
+    args = parser.parse_args()
+
+    # Handle --init flag
+    if args.init:
+        from obsidian_vault_sync.config import init_config
+
+        init_config(force=True)
+        return
 
     APP_CONFIG.conv_dir.mkdir(parents=True, exist_ok=True)
     _ensure_home()

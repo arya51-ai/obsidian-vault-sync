@@ -18,7 +18,7 @@ from typing import Any
 
 # Default configuration template
 DEFAULT_CONFIG = {
-    "vault_path": str(Path.home() / "Documents" / "obsidian" / "project-notes"),
+    "vault_path": str(Path.home() / "Documents" / "obsidian" / "my-notes"),
     "conversation_folder": "claude-chats",
     "format_version": 4,
     "selective_mode": False,
@@ -99,30 +99,83 @@ def _get_config_path() -> Path:
     return Path.home() / ".obsidian_vault_sync.conf"
 
 
-def _create_default_config() -> Path:
+def _is_valid_obsidian_vault(path: Path) -> bool:
+    """Check if a directory is a valid Obsidian vault (contains .obsidian folder)."""
+    if not path.exists() or not path.is_dir():
+        return False
+    return (path / ".obsidian").exists() and (path / ".obsidian").is_dir()
+
+
+def _interactive_init() -> dict:
+    """
+    Interactive Q&A-style configuration setup (similar to cookiecutter).
+
+    Returns a dict with user-provided configuration values.
+    """
+    config = DEFAULT_CONFIG.copy()
+    config_path = _get_config_path()
+
+    # Load existing config if it exists
+    if config_path.exists():
+        try:
+            existing = json.loads(config_path.read_text(encoding="utf-8"))
+            config.update(existing)
+        except Exception:
+            pass  # Use defaults if can't read existing
+
+    # 1. Vault path
+    while True:
+        default_vault = config["vault_path"]
+        vault_input = input(f"vault_path [{default_vault}]: ").strip()
+
+        # Accept default if user just presses Enter
+        if not vault_input:
+            vault_input = default_vault
+
+        # Expand ~ and environment variables
+        vault_path = Path(vault_input).expanduser()
+
+        # Validate vault
+        if not vault_path.exists():
+            print(f"Error: Directory does not exist: {vault_path}")
+            sys.exit(1)
+
+        if not vault_path.is_dir():
+            print(f"Error: Not a directory: {vault_path}")
+            sys.exit(1)
+
+        if not _is_valid_obsidian_vault(vault_path):
+            print(f"Error: Not a valid Obsidian vault (missing .obsidian folder): {vault_path}")
+            sys.exit(1)
+
+        config["vault_path"] = str(vault_path)
+        break
+
+    # 2. Conversation folder name
+    default_folder = config["conversation_folder"]
+    folder_input = input(f"conversation_folder [{default_folder}]: ").strip()
+    if folder_input:
+        config["conversation_folder"] = folder_input
+
+    return config
+
+
+def _create_default_config(interactive: bool = False) -> Path:
     """Create default config file and return its path."""
     config_path = _get_config_path()
 
-    if config_path.exists():
+    if config_path.exists() and not interactive:
         return config_path
 
-    # Create config with defaults
-    config_path.write_text(json.dumps(DEFAULT_CONFIG, indent=2), encoding="utf-8")
+    if interactive:
+        # Interactive mode: use Q&A to gather config
+        config = _interactive_init()
+    else:
+        # Non-interactive mode: use defaults (should not happen with new flow)
+        config = DEFAULT_CONFIG.copy()
 
-    print("=" * 70, file=sys.stderr)
-    print("CONFIGURATION FILE CREATED", file=sys.stderr)
-    print("=" * 70, file=sys.stderr)
-    print("\nA default configuration file has been created at:", file=sys.stderr)
-    print(f"  {config_path}", file=sys.stderr)
-    print("\n⚠️  IMPORTANT: Please edit this file to set your vault path!", file=sys.stderr)
-    print("\nCurrent vault path is set to:", file=sys.stderr)
-    print(f"  {DEFAULT_CONFIG['vault_path']}", file=sys.stderr)
-    print(
-        "\nIf this is incorrect, update the 'vault_path' field in the config file.",
-        file=sys.stderr,
-    )
-    print("=" * 70, file=sys.stderr)
-    print(file=sys.stderr)
+    # Create config with gathered or default values
+    config_path.write_text(json.dumps(config, indent=2), encoding="utf-8")
 
     return config_path
 
@@ -168,16 +221,6 @@ def _create_claude_projects_file(vault_path: Path) -> Path:
 
     # Write template
     projects_file.write_text(CLAUDE_PROJECTS_TEMPLATE, encoding="utf-8")
-
-    print("\nCreated CLAUDE_PROJECTS.md at:", file=sys.stderr)
-    print(f"  {projects_file}", file=sys.stderr)
-    print(
-        "\nYou can edit this file to add or remove Claude project directories.",
-        file=sys.stderr,
-    )
-    print("Use checkboxes to enable/disable projects:\n", file=sys.stderr)
-    print("  - [x] ~/.claude/projects/  (enabled)", file=sys.stderr)
-    print("  - [ ] ~/other/path/        (disabled)\n", file=sys.stderr)
 
     return projects_file
 
@@ -263,16 +306,6 @@ def _parse_claude_projects(vault_path: Path) -> tuple:
                                 metadata[key] = value
 
                 project_metadata.append(metadata)
-
-    if not enabled_projects:
-        print(
-            f"\n⚠️  Warning: No enabled projects found in {projects_file}",
-            file=sys.stderr,
-        )
-        print(
-            "Please edit the file and check (use [x]) the projects you want to sync.\n",
-            file=sys.stderr,
-        )
 
     return enabled_projects, project_metadata
 
@@ -381,26 +414,58 @@ def load_full_config() -> AppConfig:
     )
 
 
+def init_config(force: bool = False) -> None:
+    """
+    Initialize configuration interactively.
+
+    Args:
+        force: If True, run interactive setup even if config already exists
+    """
+    config_path = _get_config_path()
+
+    if config_path.exists() and not force:
+        print(f"Error: Configuration already exists at: {config_path}")
+        sys.exit(1)
+
+    # Run interactive setup
+    _create_default_config(interactive=True)
+
+    # Create CLAUDE_PROJECTS.md file
+    try:
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        vault_path = Path(config["vault_path"]).expanduser()
+        _create_claude_projects_file(vault_path)
+    except Exception as e:
+        print(f"Error: Could not create CLAUDE_PROJECTS.md: {e}", file=sys.stderr)
+        sys.exit(1)
+
+
 def load_configuration() -> AppConfig:
     """Load configuration from config files and set global APP_CONFIG."""
+    config_path = _get_config_path()
+
+    # Check if this is first run (no config exists)
+    if not config_path.exists():
+        init_config(force=False)
+        # After init, reload the config
+        global _APP_CONFIG
+        _APP_CONFIG = None  # Reset cache
 
     try:
         config = _get_app_config()
 
         # Validate that we have project paths
-
         if not config.claude_project_paths:
-            print("\n⚠️  Warning: No Claude project paths configured.", file=sys.stderr)
             print(
-                f"Please edit {config.vault_path_resolved / 'claude-chats' / 'CLAUDE_PROJECTS.md'}",
+                f"Warning: No Claude project paths configured in "
+                f"{config.vault_path_resolved / 'claude-chats' / 'CLAUDE_PROJECTS.md'}",
                 file=sys.stderr,
             )
-            print("and enable at least one project with [x] checkbox.\n", file=sys.stderr)
 
         return config
 
     except ConfigError as e:
-        print(f"\n✗ Configuration error:\n{e}\n", file=sys.stderr)
+        print(f"Configuration error: {e}", file=sys.stderr)
         sys.exit(1)
 
 

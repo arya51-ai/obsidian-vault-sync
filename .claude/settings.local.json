@@ -1,0 +1,37 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3:*)",
+      "Read(//Users/dad/Documents/obsidian/project-notes/Memory/**)",
+      "Read(//Users/dad/src/workspaces/tkinyter-dev-stj/.claude/config/projects/**)",
+      "Read(//Users/dad/.claude/projects/-Users-dad-src-workspaces-tkinyter-dev-stj/**)",
+      "Read(//Users/dad/Documents/obsidian/project-notes/claude-chats/2026-08/**)",
+      "Read(//Users/dad/Documents/obsidian/project-notes/.sync/**)",
+      "Read(//Users/dad/Documents/obsidian/project-notes/claude-chats/**)",
+      "Bash(tree:*)",
+      "Read(//Users/dad/**)",
+      "Bash(uv pip install:*)",
+      "Bash(mkdir:*)",
+      "Bash(source:*)",
+      "Bash(pytest:*)",
+      "Bash(test:*)",
+      "Bash(cat:*)",
+      "Bash(git mv:*)",
+      "Bash(git rm:*)",
+      "Bash(python:*)",
+      "Bash(obsidian-vault-sync:*)",
+      "Bash(PYTHONPATH=src python3:*)",
+      "Bash(uv run pytest:*)",
+      "Bash(.venv/bin/python -m pytest -q)",
+      "Bash(uv run ruff check:*)",
+      "Bash(uv run ruff format:*)",
+      "Bash(claude-obsidian-sync --version:*)",
+      "Bash(.venv/bin/claude-obsidian-sync:*)",
+      "Bash(.venv/bin/python:*)",
+      "Bash(uv sync:*)",
+      "Bash(.venv/bin/pytest --cov=obsidian_vault_sync --cov-report=term-missing)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
